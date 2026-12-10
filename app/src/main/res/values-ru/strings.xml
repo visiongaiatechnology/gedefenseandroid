@@ -141,7 +141,7 @@
     <string name="vpn_full_guarded">Full Flow защищён</string>
     <string name="live_flow_title">Живой Full-Flow трафик</string>
     <string name="full_flow_enable_for_live">Включите Full Flow Beta для живой аналитики назначений по приложениям.</string>
-    <string name="full_flow_summary" tools:ignore="PluralsCandidate">Активно %1$d · TX %2$s · RX %3$s · заблокировано %4$d</string>
+    <string name="full_flow_summary" tools:ignore="PluralsCandidate">Активно %1$d · открыто за сессию %2$d · TX %3$s · RX %4$s · заблокировано %5$d</string>
     <string name="full_flow_app_detail" tools:ignore="PluralsCandidate">%1$d активно · %2$d заблокировано · %3$d корреляций · %4$d аннотаций</string>
     <string name="geo_database_ready" tools:ignore="PluralsCandidate">Локальная база стран готова · %1$,d диапазонов · обновлена %2$s</string>
     <string name="geo_database_missing">Локальная база стран не готова. Синхронизируйте feeds для загрузки и проверки.</string>
@@ -154,6 +154,10 @@
     <string name="status_full_guarded">Защита Full Flow активна.</string>
     <string name="status_full_flow_failed">Full Flow безопасно остановлен после сбоя native-транспорта.</string>
     <string name="ui_active_flows">Активные потоки</string>
+    <string name="ui_opened_flows">Открыто за сессию</string>
+    <string name="privacy_decision_counts" tools:ignore="PluralsCandidate">Решения Privacy: %1$d наблюдений · %2$d блокировок</string>
+    <string name="privacy_encrypted_dns_counts" tools:ignore="PluralsCandidate">Encrypted DNS / порт 853: %1$d наблюдений · %2$d блокировок</string>
+    <string name="privacy_private_dns_conservative_hint" tools:ignore="PluralsCandidate">Private DNS (DoT/DoQ на 853) наблюдался %1$d раз, но не блокировался. CONSERVATIVE только наблюдает порт 853; для блокировки используйте BALANCED или STRICT.</string>
     <string name="ui_apps_active">Активные приложения</string>
     <string name="ui_authenticated">Аутентифицировано</string>
     <string name="ui_baseline">Базовая линия</string>
@@ -540,6 +544,18 @@
     <string name="xdr_sensor_sentinel">Network Port Sentinel</string>
     <string name="port_sentinel_confirm">Подтвердить</string>
     <string name="titan_title">TITAN</string>
+    <string name="titan_shizuku_title">TITAN SHELL · SHIZUKU</string>
+    <string name="titan_shizuku_body">Мост уровня 2 без root. Включает аудит AppOps/Accessibility (SBC PERSIST/CRED), системную заморозку и force-stop при карантине, защиту от Doze и Private DNS через строгий argv-allowlist.</string>
+    <string name="titan_shizuku_status" tools:ignore="PluralsCandidate">Уровень возможностей: %1$s</string>
+    <string name="titan_shizuku_authorize">Запросить доступ Shizuku</string>
+    <string name="titan_shizuku_authorize_result" tools:ignore="PluralsCandidate">Уровень возможностей: %1$s · Доступ: %2$s</string>
+    <string name="titan_shizuku_audit">Аудит шпионских прав (AppOps и Accessibility)</string>
+    <string name="titan_shizuku_audit_result" tools:ignore="PluralsCandidate">Уровень возможностей: %1$s · OK=true\nAccessibility: %2$d · Буфер: %3$d · Микрофон: %4$d · Overlay: %5$d\nСигналы SBC: %6$d · Private DNS: %7$s</string>
+    <string name="titan_shizuku_harden">Применить усиление ОС и Doze-защиту</string>
+    <string name="titan_shizuku_harden_confirm">Включает проверку APK/ADB, исключение Doze для GeDefense и шифрованный Private DNS (dns.quad9.net) через Shizuku без root.</string>
+    <string name="titan_shizuku_harden_apply">Применить защиту</string>
+    <string name="titan_shizuku_probe">Проверить фоновые AppOps</string>
+    <string name="titan_shizuku_probe_result" tools:ignore="PluralsCandidate">Уровень возможностей: %1$s · OK=%2$s\n%3$s</string>
     <string name="titan_subtitle">Усиление Device Owner · реакция и применение политик на уровне ОС</string>
     <string name="titan_open">Открыть TITAN</string>
     <string name="titan_admin_label">GeDefense TITAN — контроллер политик устройства</string>
@@ -623,6 +639,20 @@
     <string name="titan_ca_confirm_title">Установить управляемый CA-сертификат?</string>
     <string name="titan_ca_confirm_body">Subject: %1$s\n\nIssuer: %2$s\nДействует до: %3$s\nSHA-256: %4$s\n\nЭто изменит хранилище доверия управляемого устройства. Продолжайте только если вы независимо доверяете этому CA.</string>
     <string name="titan_ca_install">Установить CA-сертификат</string>
+    <string name="titan_witness_title">Локальный журнал Witness</string>
+    <string name="titan_witness_body">Только локальные контрольные точки HMAC-SHA256 по хвосту журнала Evidence. Нет сопряжения, удалённого верификатора и транспорта; READY означает лишь то, что одна аутентифицированная контрольная точка надёжно сохранена. Периодическое обновление выполняется при активном Full Flow не чаще раза в 30 минут, и карточка не заявляет подпись, которой нет в сохранённом конверте.</string>
+    <string name="titan_witness_state_ready">READY</string>
+    <string name="titan_witness_state_unpaired">UNPAIRED</string>
+    <string name="titan_witness_checkpoints">Контрольные точки: %1$d</string>
+    <string name="titan_witness_sequence">Последовательность: %1$d</string>
+    <string name="titan_witness_none">Ни одна контрольная точка ещё не сохранена.</string>
+    <string name="titan_witness_signature">Отделённая подпись: %1$s</string>
+    <string name="titan_witness_unsigned">нет (только HMAC-SHA256)</string>
+    <string name="titan_witness_last_checkpoint">Последняя контрольная точка: %1$s</string>
+    <string name="titan_witness_last_attempt">Последняя попытка обновления: %1$s</string>
+    <string name="titan_witness_last_failure">Последняя ошибка: %1$s</string>
+    <string name="titan_witness_no_failure">Ошибок обновления не зафиксировано.</string>
+    <string name="titan_witness_refresh">Создать контрольную точку Witness сейчас</string>
     <string name="ui_feed_ratio">%1$d/%2$d</string>
     <string name="hardening_score_pending">--/100</string>
 
@@ -823,6 +853,73 @@
     <string name="titan_light_state_active">TITAN LIGHT · ADMIN ACTIVE</string>
     <string name="titan_light_state_body">Классический Android Device Administrator активен. TITAN Light может применять поддерживаемые локальные меры; полный MDM требует Device Owner.</string>
     <string name="titan_light_wipe_warning" tools:ignore="PluralsCandidate">Опционально: после %1$d неверных попыток пароля Android может стереть устройство. Включайте только если это явно требуется.</string>
+    <string name="titan_pol_title">КОРПОРАТИВНЫЕ ПОЛИТИКИ</string>
+    <string name="titan_pol_body">Политики Device Owner для телеметрии, сетевых подключений, датчиков и защиты платформы. Каждое действие требует явного подтверждения и сообщает код результата платформы. Ничего не включается автоматически.</string>
+    <string name="titan_pol_owner_required">ТРЕБУЕТСЯ DEVICE OWNER</string>
+    <string name="titan_pol_owner_hint">TITAN не является Device Owner на этом устройстве. Все элементы управления остаются отключёнными; политики не применяются, не ставятся в очередь и не имитируются.</string>
+    <string name="titan_pol_state_hint">Читаемое состояние доступно только для логирования, MTE и Common Criteria. Остальные блоки показывают результат последнего действия.</string>
+    <string name="titan_pol_api_unavailable">Недоступно на этом устройстве: требуется %1$s (API %2$d).</string>
+    <string name="titan_pol_group_telemetry">ТЕЛЕМЕТРИЯ</string>
+    <string name="titan_pol_group_connectivity">ПОДКЛЮЧЕНИЯ</string>
+    <string name="titan_pol_group_sensors">ДАТЧИКИ И ЗАХВАТ</string>
+    <string name="titan_pol_group_platform">ЗАЩИТА ПЛАТФОРМЫ</string>
+    <string name="titan_pol_last_result">ПОСЛЕДНИЙ РЕЗУЛЬТАТ</string>
+    <string name="titan_pol_result_ok">ПРИМЕНЕНО</string>
+    <string name="titan_pol_result_failed">ОШИБКА</string>
+    <string name="titan_pol_result_events" tools:ignore="PluralsCandidate">Агрегированное число событий журнала: %1$d.</string>
+    <string name="titan_pol_state_on">ВКЛ</string>
+    <string name="titan_pol_state_off">ВЫКЛ</string>
+    <string name="titan_pol_confirm_title">Подтвердить изменение политики</string>
+    <string name="titan_pol_confirm_body">%1$s\n\nTITAN применит это немедленно ко всему устройству и сообщит код результата платформы.</string>
+    <string name="titan_pol_confirm_destructive_body">%1$s\n\nЭто ограничивает функции ОС на всём устройстве. Изменение действует до явной отмены.</string>
+    <string name="titan_pol_confirm_read_body">%1$s\n\nTITAN читает хранилище журналов платформы и сообщает агрегированное число событий. Содержимое журналов не экспортируется.</string>
+    <string name="titan_pol_review">Проверить</string>
+    <string name="titan_pol_required_field">Обязательное поле.</string>
+    <string name="titan_pol_enable">Включить</string>
+    <string name="titan_pol_disable">Отключить</string>
+    <string name="titan_pol_restore">Восстановить</string>
+    <string name="titan_pol_allow">Разрешить</string>
+    <string name="titan_pol_retrieve">Получить</string>
+    <string name="titan_pol_grant">Разрешить</string>
+    <string name="titan_pol_deny">Запретить</string>
+    <string name="titan_pol_pin_host">Закрепить хост</string>
+    <string name="titan_pol_set_list">Задать список</string>
+    <string name="titan_pol_netlog_title">Сетевое логирование</string>
+    <string name="titan_pol_netlog_body">Логирование DNS и подключений на уровне платформы. Получение возвращает только агрегированное число событий; исходные записи журнала не отображаются.</string>
+    <string name="titan_pol_seclog_title">Security-логирование</string>
+    <string name="titan_pol_seclog_body">Журнал безопасности для анализа до перезагрузки. Получение возвращает только число доступных событий, но не их содержимое.</string>
+    <string name="titan_pol_usb_title">Сигнализация данных USB</string>
+    <string name="titan_pol_usb_body">Отключает линии данных USB, оставляя зарядку доступной. Android 12 или новее. Текущее значение недоступно для чтения через DPC API.</string>
+    <string name="titan_pol_2g_title">Сотовая сеть 2G</string>
+    <string name="titan_pol_2g_body">Удаляет резерв 2G для сотовых сетей. Требуется Android 14 или новее и поддержка модема. Текущее значение недоступно для чтения через DPC API.</string>
+    <string name="titan_pol_dns_title">Private DNS: заданный хост</string>
+    <string name="titan_pol_dns_body">Закрепляет один DoT-хост как режим Private DNS для всего устройства. Имя хоста проверяется локально и платформой.</string>
+    <string name="titan_pol_a11y_title">Разрешённые службы доступности</string>
+    <string name="titan_pol_a11y_body">Ограничивает, какие пакеты могут работать как службы доступности. Имена пакетов через запятую; TITAN проверяет каждую запись.</string>
+    <string name="titan_pol_sensor_title">Разрешения датчиков</string>
+    <string name="titan_pol_sensor_body">Выдаёт или отзывает одно чувствительное разрешение для одного пакета. Допустимо: CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, BODY_SENSORS.</string>
+    <string name="titan_pol_camera_title">Камера</string>
+    <string name="titan_pol_camera_body">Отключает камеру на всём устройстве, включая системные приложения. Обратимо через Разрешить.</string>
+    <string name="titan_pol_capture_title">Захват экрана</string>
+    <string name="titan_pol_capture_body">Блокирует снимки экрана и запись экрана на всём устройстве. Обратимо через Разрешить.</string>
+    <string name="titan_pol_mte_title">Политика MTE</string>
+    <string name="titan_pol_mte_body">Политика Memory Tagging Extension. Android 14 или новее; фактическое применение также зависит от SoC.</string>
+    <string name="titan_pol_cc_title">Режим Common Criteria</string>
+    <string name="titan_pol_cc_body">Режим Common Criteria ужесточает требования безопасности платформы. Android 11 или новее.</string>
+    <string name="titan_pol_dns_label">Имя хоста DoT</string>
+    <string name="titan_pol_dns_hint">dns.example.net</string>
+    <string name="titan_pol_dns_confirm">%1$s будет закреплён как хост Private DNS для всего устройства. Для приложений, которые не могут использовать этот хост, DNS-разрешение будет завершаться отказом. Изменение применяется немедленно.</string>
+    <string name="titan_pol_a11y_label">Имена пакетов через запятую</string>
+    <string name="titan_pol_a11y_hint">com.example.service, org.example.a11y</string>
+    <string name="titan_pol_a11y_confirm">Только эти пакеты смогут работать как службы доступности:\n\n%1$s\n\nИзменение применяется немедленно.</string>
+    <string name="titan_pol_a11y_confirm_empty">Имя пакета не введено. Пустой список блокирует все службы доступности, включая программы чтения с экрана и Switch Access, до задания нового списка. Изменение применяется немедленно.</string>
+    <string name="titan_pol_sensor_package_label">Имя пакета</string>
+    <string name="titan_pol_sensor_package_hint">com.example.app</string>
+    <string name="titan_pol_sensor_permission_label">Разрешение</string>
+    <string name="titan_pol_sensor_permission_hint">android.permission.CAMERA</string>
+    <string name="titan_pol_sensor_confirm">%1$s будет установлено в %2$s для пакета %3$s. Изменение применяется немедленно.</string>
+    <string name="titan_pol_sensor_granted">РАЗРЕШЕНО</string>
+    <string name="titan_pol_sensor_denied">ЗАПРЕЩЕНО</string>
     <string name="xdr_fact_analysis_mode">Режим анализа</string>
     <string name="xdr_fact_approval">Статус одобрения</string>
     <string name="xdr_fact_capability_score">Оценка возможностей</string>
@@ -1120,18 +1217,21 @@
     <string name="scanner_install_guard_stage_fast">Быстрый вердикт</string>
     <string name="scanner_install_guard_stage_deep">Глубокая проверка</string>
     <string name="scanner_install_guard_active_body">%1$s · %2$s</string>
+    <string name="scanner_check_apk">Проверить APK</string>
+    <string name="scanner_check_apk_body">Открывает инспектор перед установкой для одного APK. Он проверяет метаданные и идентичность подписи, но ничего не устанавливает, не изменяет и не передаёт.</string>
+    <string name="scanner_check_apk_failed">Инспектор перед установкой недоступен.</string>
     <string name="live_policy_refresh_failed_stopped">Политика сохранена, но активный VPN не удалось обновить. Защита остановлена, чтобы не применять устаревшие правила.</string>
 
     <string name="update_experience_title">GeDefense обновлён</string>
     <string name="update_experience_subtitle">Проверьте изменения безопасности и обновите защиту для этой версии.</string>
     <string name="update_experience_version">Версия %1$s</string>
     <string name="update_experience_whats_new">Что нового</string>
-    <string name="update_experience_threat_title">Пассивный разбор TLS-SNI и QUIC</string>
-    <string name="update_experience_threat_body">GaiaNet пассивно извлекает TLS ClientHello (SNI, ALPN, JA3/JA4) и QUIC Initial домены без root и MITM-CA, включая встроенную офлайн-базу GeoIP.</string>
-    <string name="update_experience_state_title">Smart-Firewall и 7-дневный Атлас</string>
-    <string name="update_experience_state_body">Правила для приложений (Блок, Только LAN, Без новых доменов, Без фона) через PackageEgressGate и расширенный Атлас потоков за 24ч / 48ч / 7д.</string>
-    <string name="update_experience_flow_title">Glass-уведомления, LAN и XDR</string>
-    <string name="update_experience_flow_body">Компактные зелёные/красные карточки уведомлений, точная проверка HyperOS SELinux, улучшенный сканер Wi-Fi LAN и стабильный WireGuard.</string>
+    <string name="update_experience_threat_title">Pre-Install APK и офлайн-форензика</string>
+    <string name="update_experience_threat_body">Локальная проверка APK перед установкой: подписи, источник установки, DEX/ELF-вложения, полиглоты и архивы bugreport.zip / AndroidQF.</string>
+    <string name="update_experience_state_title">TITAN Карантин, Witness и Shizuku</string>
+    <string name="update_experience_state_body">Многосигнальный SBC-карантин с выдачей Permit, подписанные чекпоинты Witness (P-256 / ML-DSA-87) и исправленный release-мост Shizuku для AppOps.</string>
+    <string name="update_experience_flow_title">TUF-защита фидов, Privacy и Rollover</string>
+    <string name="update_experience_flow_body">Защита Threat Intelligence от подмены и отката, блокировка трекеров и DNS-туннелей, ротация 16-MiB-журнала Evidence и поддержка 16-KiB-страниц.</string>
     <string name="update_experience_security_check">Обновление безопасности</string>
     <string name="update_experience_ready">Готово к синхронизации Threat Intelligence и активации защиты.</string>
     <string name="update_experience_sync_progress">Обновление Threat Intelligence · обработано источников: %1$d/%2$d</string>
@@ -1168,4 +1268,123 @@
     <string name="notif_card_badge_clean">GEDEFENSE · ЧИСТО</string>
     <string name="notif_card_badge_alert">GEDEFENSE · ТРЕВОГА</string>
     <string name="notif_card_metrics">Активных потоков: %1$d · заблокировано: %2$d</string>
+    <!-- MP-8 инспектор APK перед установкой (ru) -->
+    <string name="preinstall_title">Инспектор перед установкой</string>
+    <string name="preinstall_subtitle">Проверьте APK до передачи установщику</string>
+    <string name="preinstall_pick">Выбрать APK</string>
+    <string name="preinstall_pick_other">Выбрать другой APK</string>
+    <string name="preinstall_retry">Проверить снова</string>
+    <string name="preinstall_cancel">Отменить проверку</string>
+    <string name="preinstall_cancelled">Проверка отменена. Файл не сохранён.</string>
+    <string name="preinstall_scanning">Проверка APK</string>
+    <string name="preinstall_stage_read">Файл ограниченно считывается в кэш приложения…</string>
+    <string name="preinstall_stage_metadata">Считываются метаданные пакета и сертификаты подписи…</string>
+    <string name="preinstall_stage_policy">Оцениваются находки…</string>
+    <string name="preinstall_idle_title">APK не выбран</string>
+    <string name="preinstall_idle_body">Откройте APK через файловый менеджер с GeDefense или выберите его здесь. Инспектор читает файл локально, сообщает находки и ничего не устанавливает.</string>
+    <string name="preinstall_unknown_apk">Неизвестный APK</string>
+    <string name="preinstall_hero_meta">%1$s · %2$s</string>
+    <string name="preinstall_verdict_count" tools:ignore="PluralsCandidate">Находки: %1$d</string>
+    <string name="preinstall_verdict_clear">Нет значимых находок</string>
+    <string name="preinstall_verdict_review">Рекомендуется проверка</string>
+    <string name="preinstall_verdict_high">Высокий риск</string>
+    <string name="preinstall_verdict_critical">Критический риск</string>
+    <string name="preinstall_verdict_info">Информация</string>
+    <string name="preinstall_sev_info">Инфо</string>
+    <string name="preinstall_sev_review">Проверить</string>
+    <string name="preinstall_sev_high">Высокий</string>
+    <string name="preinstall_sev_critical">Критический</string>
+    <string name="preinstall_findings_title" tools:ignore="PluralsCandidate">Находки: %1$d</string>
+    <string name="preinstall_clean_title">Нет значимых находок</string>
+    <string name="preinstall_clean_body">Статическая проверка метаданных не выявила находок по политике. Это не доказательство доверия и не заменяет полную проверку безопасности.</string>
+    <string name="preinstall_facts_title">Данные пакета</string>
+    <string name="preinstall_meta_package">Пакет</string>
+    <string name="preinstall_meta_size">Размер</string>
+    <string name="preinstall_meta_target_sdk">targetSdk</string>
+    <string name="preinstall_meta_debuggable">Debuggable</string>
+    <string name="preinstall_meta_installed">Установлено</string>
+    <string name="preinstall_meta_signer">SHA-256 подписанта</string>
+    <string name="preinstall_meta_file_hash">SHA-256 APK</string>
+    <string name="preinstall_meta_install_source">Источник установки</string>
+    <string name="preinstall_meta_delivered_by">Передано через</string>
+    <string name="preinstall_meta_uri_source">Авторитет URI</string>
+    <string name="preinstall_value_yes">Да</string>
+    <string name="preinstall_value_no">Нет</string>
+    <string name="preinstall_value_unknown">Неизвестно</string>
+    <string name="preinstall_installed_version">Установленная версия %1$s</string>
+    <string name="preinstall_not_installed">Не установлено</string>
+    <string name="preinstall_permissions_title" tools:ignore="PluralsCandidate">Объявленные разрешения: %1$d</string>
+    <string name="preinstall_permissions_none">Разрешения не объявлены.</string>
+    <string name="preinstall_permissions_more" tools:ignore="PluralsCandidate">+%1$d ещё</string>
+    <string name="preinstall_notes_title">Ограничения проверки</string>
+    <string name="preinstall_note_no_install">Этот экран ничего не устанавливает и не запускает установку. Установка остаётся отдельным решением системы.</string>
+    <string name="preinstall_note_static">Только статическая проверка метаданных: без криптографической проверки подписи APK и без анализа поведения во время выполнения.</string>
+    <string name="preinstall_note_cache">APK считывается из ограниченной приватной копии в кэше (макс. 256 МиБ), которая удаляется после проверки.</string>
+    <string name="preinstall_error_title">Проверка невозможна</string>
+    <string name="preinstall_error_uri">Источник не является допустимым content:// URI.</string>
+    <string name="preinstall_error_scheme">Принимаются только источники content://. file:// и другие схемы заблокированы.</string>
+    <string name="preinstall_error_traversal">Источник содержит последовательности обхода пути.</string>
+    <string name="preinstall_error_malformed">Источник синтаксически недопустим (длина, символы или экранирование).</string>
+    <string name="preinstall_error_authority">У источника нет допустимого URI-авторитета.</string>
+    <string name="preinstall_error_mime">Содержимое не является пакетом Android (MIME: %1$s).</string>
+    <string name="preinstall_error_size">Файл превышает лимит 256 МиБ.</string>
+    <string name="preinstall_error_empty">Файл пуст.</string>
+    <string name="preinstall_error_not_apk">Файл не является допустимым APK-архивом (отсутствует AndroidManifest.xml).</string>
+    <string name="preinstall_error_archive">Архив повреждён или не читается.</string>
+    <string name="preinstall_error_archive_limits">Архив объявляет структуру больше, чем допускает эта ограниченная проверка.</string>
+    <string name="preinstall_error_metadata">Не удалось прочитать метаданные пакета.</string>
+    <string name="preinstall_error_io">Не удалось прочитать файл.</string>
+    <string name="preinstall_error_access">Доступ к источнику запрещён.</string>
+    <string name="preinstall_error_picker">Системный диалог выбора документов недоступен.</string>
+    <string name="preinstall_error_unexpected">Неожиданная ошибка проверки.</string>
+    <string name="preinstall_error_busy">Другая проверка ещё выполняется. Повторите попытку чуть позже.</string>
+    <string name="preinstall_finding_unmapped">%1$s: %2$s</string>
+    <string name="preinstall_finding_apk_package_name_invalid">Объявленное имя пакета не является допустимым именем пакета Android.</string>
+    <string name="preinstall_finding_apk_package_name_case_collision">Имя пакета совпадает с установленным пакетом, кроме регистра букв.</string>
+    <string name="preinstall_finding_apk_package_name_collision">Пакет уже установлен; установка пойдёт по пути замены.</string>
+    <string name="preinstall_finding_apk_signer_missing">Не удалось прочитать пригодный сертификат подписи.</string>
+    <string name="preinstall_finding_apk_signer_changed">Подписант отличается от подписанта установленного пакета.</string>
+    <string name="preinstall_finding_apk_signer_baseline_missing">Базовая подпись установленной версии недоступна; непрерывность подписи не проверить.</string>
+    <string name="preinstall_finding_apk_installer_unknown">Источник установки для этого APK неизвестен.</string>
+    <string name="preinstall_finding_apk_installer_third_party">APK получен из произвольного стороннего приложения.</string>
+    <string name="preinstall_finding_apk_installer_sideload">APK передаётся через системный установщик или поток adb.</string>
+    <string name="preinstall_finding_apk_accessibility_overlay">Служба доступности вместе с управлением окнами-оверлеями.</string>
+    <string name="preinstall_finding_apk_accessibility_sms">Служба доступности вместе с доступом к SMS.</string>
+    <string name="preinstall_finding_apk_device_admin_ui_control">Администратор устройства вместе с доступностью или управлением оверлеями.</string>
+    <string name="preinstall_finding_apk_accessibility_install">Служба доступности вместе с установкой пакетов.</string>
+    <string name="preinstall_finding_apk_overlay_install">Управление оверлеями вместе с установкой пакетов.</string>
+    <string name="preinstall_finding_apk_sms_network">Доступ к SMS вместе с доступом к сети.</string>
+    <string name="preinstall_finding_apk_surveillance_stack">Разрешения камеры, микрофона и геолокации объявлены вместе.</string>
+    <string name="preinstall_finding_apk_debuggable">APK помечен как debuggable.</string>
+    <string name="preinstall_finding_apk_target_sdk_unknown">targetSdkVersion отсутствует или не читается.</string>
+    <string name="preinstall_finding_apk_target_sdk_old">targetSdk ниже поддерживаемой базы (%1$d).</string>
+    <string name="titan_permit_title">Карантин / Permit</string>
+    <string name="titan_permit_body">Проверка оператором пакетов, находящихся в настоящее время в карантине GeDefense. PermitV1 — это только право на проверку: он не снимает карантин, не подавляет сигналы MALWARE.* или XDR.SELF_TAMPER, и каждое освобождение по-прежнему требует явного подтверждения и многосемейной SBC-корроборации.</string>
+    <string name="titan_permit_empty">Сейчас ни один пакет не находится в карантине.</string>
+    <string name="titan_permit_truncated" tools:ignore="PluralsCandidate">Показаны только первые %1$d пакетов в карантине.</string>
+    <string name="titan_permit_metrics">Семейства SBC: %1$d · оценка %2$d</string>
+    <string name="titan_permit_provenance">Provenance: %1$s</string>
+    <string name="titan_permit_provenance_none">Provenance: находок нет</string>
+    <string name="titan_permit_rules">Правила XDR: %1$s</string>
+    <string name="titan_permit_rules_none">Правила XDR: не обнаружены</string>
+    <string name="titan_permit_digest">Проверенный бинарный файл: %1$s</string>
+    <string name="titan_permit_digest_none">Проверенный бинарный файл: дайджест недоступен</string>
+    <string name="titan_permit_pill_required">ТРЕБУЕТСЯ PERMIT</string>
+    <string name="titan_permit_pill_blocked">PERMIT НЕ МОЖЕТ ОСВОБОДИТЬ</string>
+    <string name="titan_permit_pill_incomplete">SBC НЕПОЛНО</string>
+    <string name="titan_permit_pill_active">PERMIT %1$s</string>
+    <string name="titan_permit_issue">Выдать permit</string>
+    <string name="titan_permit_release">Освободить</string>
+    <string name="titan_permit_issue_title">Выдать install-permit</string>
+    <string name="titan_permit_issue_body">Пакет: %1$s\n\nВыберите решение permit и, при желании, привязку к проверенному дайджесту бинарного файла. Привязка проверяется при освобождении: другой бинарный файл делает permit недействительным.</string>
+    <string name="titan_permit_ttl_authorized">AUTHORIZED · 30 дней</string>
+    <string name="titan_permit_ttl_tolerated">TOLERATED · 24 часа</string>
+    <string name="titan_permit_digest_label">Дайджест бинарного файла (необязательно)</string>
+    <string name="titan_permit_digest_hint">SHA-256 проверенного набора APK</string>
+    <string name="titan_permit_digest_invalid" tools:ignore="TypographyDashes">Дайджест должен содержать 16-128 символов из A-Z a-z 0-9 : _ / + = . -</string>
+    <string name="titan_permit_issue_confirm">Выдать permit %1$s для %2$s?\n\nPermit не снимает карантин и не может подавлять сигналы MALWARE.* или XDR.SELF_TAMPER.</string>
+    <string name="titan_permit_release_confirm">Снять карантин для %1$s?\n\nТребуется действующий permit и многосемейная SBC-корроборация. Движок сообщает исходный код решения.</string>
+    <string name="titan_permit_outcome_issued">Permit выдан: %1$s</string>
+    <string name="titan_permit_outcome_denied">Освобождение отклонено: %1$s</string>
+    <string name="titan_permit_no_broker">Брокер permit недоступен; выпуск permit невозможен.</string>
 </resources>

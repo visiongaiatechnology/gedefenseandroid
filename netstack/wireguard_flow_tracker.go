@@ -114,8 +114,8 @@ func (t *packetFlowTracker) handleOutbound(p parsedPacket, match policyMatch, ra
 	t.mu.Unlock()
 
 	if p.Protocol == protoUDP && p.DstPort == 53 {
-		if name := parseDNSQueryName(p.UDP.Payload); name != "" {
-			t.telemetry.dnsQuery(stats.ID, name)
+		if name, qtype := parseDNSQuery(p.UDP.Payload); name != "" {
+			t.telemetry.dnsQuery(stats.ID, name, qtype)
 		}
 	} else if inspectTLS {
 		if meta, ok := parseTLSClientHello(p.TCP.Payload); ok {

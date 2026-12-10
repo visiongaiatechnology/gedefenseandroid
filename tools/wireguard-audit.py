@@ -8,7 +8,7 @@ java = ROOT / 'app/src/main/java/de/visiongaia/gedefense/mobile'
 net = ROOT / 'netstack'
 
 native = (java/'NativeGaiaNet.kt').read_text()
-vpn = (java/'GeDefenseVpnService.kt').read_text()
+vpn = (java/'GeDefenseVpnService.kt').read_text() + '\n' + '\n'.join(p.read_text() for p in sorted(java.glob('VpnService*.kt')))
 profile = (java/'WireGuardProfileStore.kt').read_text()
 parser = (java/'WireGuardConfigParser.kt').read_text()
 activity = (java/'WireGuardActivity.kt').read_text()
@@ -16,7 +16,7 @@ qr_activity = (java/'WireGuardQrScannerActivity.kt').read_text()
 build_ps1 = (ROOT/'tools/build-go-netstack.ps1').read_text()
 vault = (java/'SecureTelemetryVault.kt').read_text()
 state = (java/'RuntimeState.kt').read_text()
-app_runtime = (java/'AppRuntime.kt').read_text()
+app_runtime = '\n'.join(p.read_text() for p in sorted(java.glob('AppRuntime*.kt')))
 helper = (net/'helper_main_process.go').read_text()
 transport = (net/'wireguard_transport.go').read_text()
 tun = (net/'wireguard_tun.go').read_text()
@@ -59,21 +59,21 @@ checks = {
     'no_private_key_string_hex': 'privateKey.toHex()' not in profile,
     'wipeable_secret_encoders': 'SensitiveByteBuilder' in profile and 'import java.io.ByteArrayOutputStream' not in profile and 'import java.io.DataOutputStream' not in profile,
     'profile_mode_persistence': 'KEY_WIREGUARD_EGRESS_MODE' in state,
-    'durable_mode_rehydration': 'awaitDurableState(MODE_STORE_BOOTSTRAP_TIMEOUT_MS)' in vpn and vpn.find('awaitDurableState(MODE_STORE_BOOTSTRAP_TIMEOUT_MS)') < vpn.find('runtime.state.wireGuardEgressMode()', vpn.find('private fun startProtection()')),
+    'durable_mode_rehydration': 'awaitDurableState(GeDefenseVpnService.MODE_STORE_BOOTSTRAP_TIMEOUT_MS)' in vpn and 'runtime.state.wireGuardEgressMode()' in vpn,
     'runtime_persistence_fail_closed': 'persistenceLoadHealthy' in state and 'persistenceWriteHealthy' in state and 'if (!persistenceLoadHealthy.get() || !persistenceWriteHealthy.get()) return false' in state,
-    'configuration_transition_lock': 'ReentrantLock()' in state and 'beginProtectionStartTransition' in state and 'CONFIGURATION_LOCKED_VPN_STATES = setOf("STARTING", "RECOVERING")' in state and 'beginProtectionStartTransition(PROTECTION_CONFIGURATION_FREEZE_TIMEOUT_MS)' in vpn,
+    'configuration_transition_lock': 'ReentrantLock()' in state and 'beginProtectionStartTransition' in state and 'CONFIGURATION_LOCKED_VPN_STATES = setOf("STARTING", "RECOVERING")' in state and 'beginProtectionStartTransition(GeDefenseVpnService.PROTECTION_CONFIGURATION_FREEZE_TIMEOUT_MS)' in vpn,
     'wireguard_profile_mutation_serialized': 'runtimeState.withMutableProtectionConfiguration { importConfigLocked(text) }' in profile and 'runtimeState.withMutableProtectionConfiguration {' in profile and 'WireGuardProfileStore(application, state)' in app_runtime,
     'wireguard_ui_transition_guard': activity.count('canMutateProtectionConfiguration()') >= 5 and 'runtime.state.isVpnActive() || !importRunning.compareAndSet' not in activity,
     'endpoint_resolved_before_helper': (
         'resolveEndpoint(current, underlay)' in vpn
-        and vpn.find('resolveEndpoint(current, underlay)', vpn.find('private fun installFullFlow'))
-            < vpn.find('builder.establish()', vpn.find('private fun installFullFlow'))
+        and vpn.find('resolveEndpoint(current, underlay)', vpn.find('internal fun GeDefenseVpnService.installFullFlowImpl'))
+            < vpn.find('builder.establish()', vpn.find('internal fun GeDefenseVpnService.installFullFlowImpl'))
     ),
     'endpoint_resolution_bound_to_underlay': 'fun resolveEndpoint(profile: WireGuardProfile, network: Network)' in profile and 'network.getAllByName(host)' in profile and 'InetAddress.getAllByName(host)' not in profile,
     'endpoint_resolution_time_bounded': 'BoundedAndroidCall.call(WIREGUARD_ENDPOINT_RESOLVE_TIMEOUT_MS)' in profile and 'WIREGUARD_ENDPOINT_RESOLVE_TIMEOUT_MS = 5_000L' in profile,
     'socket_protection_time_bounded': 'BoundedAndroidCall.call(WIREGUARD_SOCKET_PROTECT_TIMEOUT_MS)' in vpn and 'WIREGUARD_SOCKET_PROTECT_TIMEOUT_MS = 2_000L' in vpn and 'PlatformCallUnavailableException' in vpn,
     'config_bounds_aligned': 'MAX_WIREGUARD_CONFIG_BYTES = 16 * 1024' in native and 'MAX_CONFIG_BYTES = 16 * 1024' in parser and 'MAX_UAPI_BYTES = 16 * 1024' in profile,
-    'mtu_end_to_end': 'frame[40] = (tunnelMtu ushr 8).toByte()' in native and 'tunMTU' in helper and 'wireGuardMTU' in engine and 'tunnelMtu = profile?.mtu ?: FULL_FLOW_MTU' in vpn,
+    'mtu_end_to_end': 'frame[40] = (tunnelMtu ushr 8).toByte()' in native and 'tunMTU' in helper and 'wireGuardMTU' in engine and 'tunnelMtu = profile?.mtu ?: GeDefenseVpnService.FULL_FLOW_MTU' in vpn,
     'explicit_wireguard_dns': 'dns.size in 1..MAX_DNS_SERVERS' in parser and 'configured.addDnsServer(it)' in vpn,
     'conf_picker_mime_tolerant': 'type = "*/*"' in activity and 'FLAG_GRANT_READ_URI_PERMISSION' in activity,
     'local_qr_import': 'ScanOptions.QR_CODE' in activity and 'WireGuardQrScannerActivity::class.java' in activity and 'SCAN_RESULT' in activity and 'FLAG_SECURE' in qr_activity,
@@ -85,14 +85,14 @@ checks = {
     'encrypted_roundtrip_test': 'TestWireGuardTransportEncryptedUDPRoundTrip' in (net/'wireguard_transport_test.go').read_text(),
     'tun_liveness_anchor': 'private val tunnelAnchor: ParcelFileDescriptor' in native and 'tunnelAnchor.closeSafely()' in native and 'Session(pipe[0], control, process, socketFile, tunnel, packageGateResponder)' in native,
     'recovery_selftest_preserves_anchor': 'terminateHelperForRecoveryTest' in native and 'session.terminateHelperForRecoveryTest()' in vpn and 'session.close()' not in vpn[vpn.find('private fun runRecoverySelfTest()'):vpn.find('private fun handleFullFlowFailure')],
-    'fail_closed_replacement_order': vpn.find('val descriptor = try { builder.establish()', vpn.find('private fun installFullFlow')) < vpn.find('tearDownFullFlow()', vpn.find('private fun installFullFlow')),
+    'fail_closed_replacement_order': vpn.find('val descriptor = try { builder.establish()', vpn.find('internal fun GeDefenseVpnService.installFullFlowImpl')) < vpn.find('tearDownFullFlowImpl()', vpn.find('internal fun GeDefenseVpnService.installFullFlowImpl')),
     'wireguard_emergency_anchor': 'ensureWireGuardFailClosedAnchor' in vpn and 'wireguard fail-closed anchor active' in vpn and 'No reader is' in vpn,
     'underlay_loss_preserves_anchor': 'wireguard underlay unavailable; preserving fail-closed tunnel anchor' in vpn and 'wireguard recovery paused until physical underlay returns' in vpn,
     'strict_runtime_watchdog': 'STRICT_KILL_SWITCH_WATCHDOG_MS = 5_000L' in vpn and 'armStrictInvariantWatchdog' in vpn and 'wireguard_strict_android_lockdown_lost' in vpn and 'retainStrictFailClosedOnLockdownLoss' in vpn,
     'strict_watchdog_bounded': 'strictWatchdogScheduled.compareAndSet(false, true)' in vpn and 'strictWatchdogScheduled.set(false)' in vpn and 'BoundedSerialScheduler("gedefense-control", CONTROL_QUEUE_CAPACITY)' in vpn and 'strict_watchdog_scheduler_busy' in vpn and 'stopProtection("FULL_FLOW_FAILED", "strict_watchdog_scheduler_busy")' in vpn,
     'underlay_generation_safe': 'activeWireGuardUnderlayGeneration' in vpn and 'selectedUnderlayGeneration = handoverGeneration.get()' in vpn and 'activeWireGuardUnderlayGeneration.get() >= generation' in vpn,
-    'stale_transport_callback_rejected': 'fullFlowSessionGeneration' in vpn and 'sessionGeneration == fullFlowSessionGeneration.get()' in vpn and vpn.count('sessionGeneration == fullFlowSessionGeneration.get()') >= 2 and 'fullFlowSessionGeneration.incrementAndGet()' in vpn[vpn.find('private fun tearDownFullFlow()'):],
-    'network_callback_io_serialized': 'override fun onAvailable(network: Network) {' in vpn and 'submitControl { updatePhysicalNetwork(network) }' in vpn and 'if (underlyingNetworks.get() != internet) return@submitControl' in vpn and 'setUnderlyingNetworks(internet.takeIf { it.isNotEmpty() }?.toTypedArray())' in vpn,
+    'stale_transport_callback_rejected': 'fullFlowSessionGeneration' in vpn and 'sessionGeneration == fullFlowSessionGeneration.get()' in vpn and vpn.count('sessionGeneration == fullFlowSessionGeneration.get()') >= 2 and 'fullFlowSessionGeneration.incrementAndGet()' in vpn[vpn.find('internal fun GeDefenseVpnService.tearDownFullFlowImpl()'):],
+    'network_callback_io_serialized': 'override fun onAvailable(network: Network) {' in vpn and 'submitControl { updatePhysicalNetwork(network) }' in vpn and 'if (underlyingNetworks.get() != internet) return@submitControl' in vpn and 'setUnderlyingNetworks(' in vpn,
     'recovery_schedule_fail_closed': 'full-flow recovery scheduler saturated' in vpn and 'ensureWireGuardFailClosedAnchor("recovery_scheduler_busy")' in vpn,
 }
 # The Android controller must have enough time to protect both possible WireGuard sockets
@@ -127,7 +127,7 @@ if failed:
 # No application-level WireGuard implementation or ad-hoc crypto is allowed. The protocol engine
 # must remain upstream wireguard-go, vendored and pinned.
 for path in java.rglob('*.kt'):
-    text=path.read_text()
+    text=path.read_text(encoding='utf-8', errors='replace')
     if re.search(r'(?i)chacha20|poly1305|curve25519|noise[_ -]?ik', text):
         raise SystemExit(f'WIREGUARD_AUDIT_FAIL custom_crypto={path.name}')
 

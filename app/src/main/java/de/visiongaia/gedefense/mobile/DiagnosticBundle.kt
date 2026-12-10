@@ -2,6 +2,7 @@ package de.visiongaia.gedefense.mobile
 
 import android.content.Context
 import android.os.Build
+import de.visiongaia.gedefense.mobile.core.EvidencePriority
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -58,6 +59,13 @@ class DiagnosticBundleBuilder(
         val vaultStatuses = SecureTelemetryVault.activeStatuses()
         val initializedVaultKeys = vaultStatuses.filter { it.initialized }
         val selfHealing = runtime.resilienceSupervisor.latestReport()
+        // Wired building blocks: gief/v1.0 coverage, S09 feed-policy decision, optional IOC index and
+        // the S12 priority-ring selection. All are aggregate-only; no rule, IOC or payload content
+        // ever reaches the bundle.
+        val giefEnvelope = runtime.buildGiefEnvelope()
+        val feedPolicyAudit = runtime.lastFeedPolicyAudit.get()
+        val iocStatus = runtime.threatIocIndexStatus.get()
+        val prioritySelection = selectPrioritizedDiagnostics(xdr.events)
 
         val appVersion = runCatching {
             @Suppress("DEPRECATION")
@@ -89,6 +97,19 @@ class DiagnosticBundleBuilder(
                 .put("android_sdk", Build.VERSION.SDK_INT)
                 .put("android_release", Build.VERSION.RELEASE.take(32))
                 .put("manufacturer", Build.MANUFACTURER.take(64)))
+            // gief/v1.0 coverage envelope built from live sources (feeds, Titan capability, evidence,
+            // privacy rules, geo/ASN + S09 guard). A blind source can never yield a FULL claim here.
+            .put("gief_schema", giefEnvelope.schema)
+            .put("gief_coverage", giefEnvelope.coverage.name)
+            .put("gief_blindspots", JSONArray().apply {
+                giefEnvelope.blindspots.take(32).forEach { put(it.take(160)) }
+            })
+            .put("gief_sources", JSONArray().apply {
+                giefEnvelope.sources.take(32).forEach { source ->
+                    put(JSONObject().put("id", source.id.take(96)).put("coverage", source.coverage.name))
+                }
+            })
+            .put("gief_honest", giefEnvelope.isHonest())
             .put("vpn", JSONObject()
                 .put("active", state.isVpnActive())
                 .put("status", safeCode(state.lastVpnStatus()))
@@ -126,7 +147,25 @@ class DiagnosticBundleBuilder(
                 .put("correlated_flows", fullFlow.correlatedFlows)
                 .put("annotated_flows", fullFlow.annotatedFlows)
                 .put("tx_bytes", fullFlow.txBytes)
-                .put("rx_bytes", fullFlow.rxBytes))
+                .put("rx_bytes", fullFlow.rxBytes)
+                .put("opened_flows", fullFlow.openedFlows)
+                .put("tls_client_hello_observations", fullFlow.apps.sumOf { it.clientHellos.size })
+                .put("client_hello_fingerprints", JSONArray().apply {
+                    fullFlow.apps.asSequence()
+                        .flatMap { app -> app.clientHellos.asSequence().map { app.owner to it } }
+                        .take(24)
+                        .forEach { (owner, hello) ->
+                            put(
+                                JSONObject()
+                                    .put("app", safeCode(owner))
+                                    .put("transport", safeCode(hello.transport))
+                                    .put("alpn", safeCode(hello.alpn) ?: "")
+                                    .put("ja4", safeCode(hello.ja4) ?: "")
+                                    .put("ja3", safeCode(hello.ja3) ?: "")
+                                    .put("ech", hello.ech),
+                            )
+                        }
+                }))
             .put("self_healing", JSONObject()
                 .put("available", selfHealing != null)
                 .put("last_run_at", selfHealing?.atMillis ?: 0L)
@@ -195,7 +234,43 @@ class DiagnosticBundleBuilder(
                 .put("feeds_total", feeds.size)
                 .put("feeds_available", feeds.count { it.available })
                 .put("feeds_fresh", feeds.count { it.available && it.fresh })
+                .put("policy_epoch", feedPolicyEpoch(feeds))
+                .put("ioc_index_state", iocStatus.state)
+                .put("ioc_domains", iocStatus.domains)
+                .put("ioc_sha256", iocStatus.sha256)
+                .put("ioc_truncated", iocStatus.truncated)
+                .put("ioc_rejected_lines", iocStatus.rejectedLines)
                 .put("last_sync", state.lastFeedSync()))
+            // S09: last TUF-style feed-policy decision (decision codes and counts only, no rules).
+            .put("feed_policy_guard", JSONObject().apply {
+                if (feedPolicyAudit == null) {
+                    put("state", "unobserved")
+                } else {
+                    put("state", if (feedPolicyAudit.accepted) "accepted" else "rejected")
+                    put("decision", feedPolicyAudit.decision.name)
+                    put("previous_epoch", feedPolicyAudit.previousEpoch)
+                    put("next_epoch", feedPolicyAudit.nextEpoch)
+                    put("previous_rules", feedPolicyAudit.previousRules)
+                    put("next_rules", feedPolicyAudit.nextRules)
+                    put("deleted_rules", feedPolicyAudit.deletedRules)
+                    put("retained_previous_policy", feedPolicyAudit.retainedPreviousPolicy)
+                    put("identity_replay", feedPolicyAudit.identityReplay)
+                }
+            })
+            // S12 PriorityRing: bounded quota selection over the newest-first XDR event window. The
+            // quota is reported so a reader can verify the selection was bounded, not sampled silently.
+            .put("priority_selection", JSONObject()
+                .put("capacity", prioritySelection.capacity)
+                .put("source_events", prioritySelection.sourceEvents)
+                .put("selected_total", prioritySelection.selectedTotal)
+                .put("selected_critical", prioritySelection.acceptedCounts[EvidencePriority.CRITICAL] ?: 0)
+                .put("selected_high", prioritySelection.acceptedCounts[EvidencePriority.HIGH] ?: 0)
+                .put("selected_normal", prioritySelection.acceptedCounts[EvidencePriority.NORMAL] ?: 0)
+                .put("selected_low", prioritySelection.acceptedCounts[EvidencePriority.LOW] ?: 0)
+                .put("rejected_total", prioritySelection.rejectedCounts.values.sum())
+                .put("quota", JSONObject().apply {
+                    prioritySelection.quotas.forEach { (priority, quota) -> put(priority.name.lowercase(), quota) }
+                }))
             .put("xdr", JSONObject()
                 .put("events", xdr.events.size)
                 .put("incidents", xdr.incidents.size)

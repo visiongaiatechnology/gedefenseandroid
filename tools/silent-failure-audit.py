@@ -20,13 +20,13 @@ for path in SRC.rglob("*.kt"):
         violations.append(f"silent critical runCatching: {path.relative_to(ROOT)}")
 
 required = {
-    "app/src/main/java/de/visiongaia/gedefense/mobile/AppRuntime.kt": [
+    "app/src/main/java/de/visiongaia/gedefense/mobile/AppRuntime*.kt": [
         'recordXdrPersistenceFailure("xdr_${safeOperation}_failed")',
         'recordEvidencePersistenceFailure(code)',
         'requestIntegrityFailClosed(reason: String)',
         'stopService(android.content.Intent(application, GeDefenseVpnService::class.java))',
     ],
-    "app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt": [
+    "app/src/main/java/de/visiongaia/gedefense/mobile/Xdr*.kt": [
         'reportXdrPersistenceFailure("event_write_failed", error)',
         'reportEvidencePersistenceFailure(error)',
         'runtimeState.recordXdrPersistenceFailure(code)',
@@ -42,7 +42,7 @@ required = {
         'runtime.recordEvidenceFailure("asn_sync_failure", error)',
         'needsReschedule = true',
     ],
-    "app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt": [
+    "app/src/main/java/de/visiongaia/gedefense/mobile/VpnService*.kt": [
         'runtime.recordXdrFailure("threat_block", error)',
         'runtime.recordXdrFailure("behavior_commit", error)',
     ],
@@ -53,8 +53,11 @@ required = {
     ],
 }
 for rel, tokens in required.items():
-    path = ROOT / rel
-    text = path.read_text(encoding="utf-8")
+    if "*" in rel:
+        paths = sorted((ROOT / rel).parent.glob((ROOT / rel).name))
+        text = "\n".join(path.read_text(encoding="utf-8") for path in paths)
+    else:
+        text = (ROOT / rel).read_text(encoding="utf-8")
     for token in tokens:
         if token not in text:
             violations.append(f"critical failure-handling invariant missing {rel}: {token}")

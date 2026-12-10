@@ -3,8 +3,8 @@
 <p align="center"><strong>Lokale Android-Endpoint-Security, Netzwerkabwehr und XDR.</strong><br>Entwickelt von VisionGaiaTechnology für Umgebungen, in denen Sicherheitstelemetrie auf dem Gerät bleiben soll.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.de.md"><strong>Deutsch</strong></a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-0.31.0-D8A928?style=flat-square" />
-<img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-62-64748B?style=flat-square" />
+<img alt="Version" src="https://img.shields.io/badge/Version-1.0.2-D8A928?style=flat-square" />
+<img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-83-64748B?style=flat-square" />
 <img alt="Android" src="https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-3DDC84?style=flat-square&logo=android&logoColor=white" />
 <img alt="Go" src="https://img.shields.io/badge/Go-1.26.8-00ADD8?style=flat-square&logo=go&logoColor=white" />
 <img alt="Privacy" src="https://img.shields.io/badge/Datenschutz-local--first-06B6D4?style=flat-square" />
@@ -12,14 +12,13 @@
 </p>
 
 > [!TIP]
-> **Aktueller Download — Version `0.31.0` (`VC 62`, Android 10+):**
-> - **GitHub Direkt-Download (APK):** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v0.31.0/VGT_GeDefense_Mobile_0.31.0_VC62.apk) ([Release Notes](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v0.31.0))
-> - **GitFlic Direkt-Download (APK):** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://api.gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release/310a9c4c-ba3a-4451-8a6a-2cde88fbd2fc/file/2dbe1f90-b7d5-4aa4-bbf7-578418a3b838) ([GitFlic Releases](https://gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release))
-> - **APK SHA-256:** `3f25ccc5d1ece93952ed9263bf98c30ba9ac9a47f6c03e7c9784d6c619768445`
+> **Aktueller Download — Version `1.0.2` (`VC 83`, Android 10+):**
+> - **GitHub Direkt-Download (APK):** [`VGT_GeDefense_Mobile_1.0.2_VC83.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v1.0.2/VGT_GeDefense_Mobile_1.0.2_VC83.apk) ([Release Notes](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v1.0.2))
+> - **APK SHA-256:** `3bc716cf524263c9bb59fd37f4e594f68b66db2632d3f92784b59e7ac1c662d7`
 
 > [!NOTE]
-> **Installations- und Update-Hinweis für Version 0.31.0 (`VC 62`):**
-> Geräte mit bereits installiertem `0.28.0-beta1` (`VC 59`), `0.28.0-beta2` (`VC 60`) oder `0.30.0` (`VC 61`) können direkt per Update aktualisiert werden (identischer Signaturschlüssel). Nur Installationen vor `0.28.0` erfordern weiterhin eine vorherige Deinstallation (`Deinstallieren -> Neuinstallation`).
+> **Installations- und Update-Hinweis für Version 1.0.2 (`VC 83`):**
+> Geräte mit installiertem `0.28.0-beta1` (`VC 59`) bis `1.0.1` (`VC 82`) können direkt per Update aktualisiert werden (identischer Signaturschlüssel). Nur Installationen vor `0.28.0` erfordern weiterhin eine vorherige Deinstallation (`Deinstallieren -> Neuinstallation`).
 
 > [!IMPORTANT]
 > GeDefense Mobile ist aktuell ein **Public-Beta-/Pre-Production-Security-Kandidat**. Die automatisierten Release-Gates sind umfangreich; OEM-Verhalten, VPN-Lifecycle und Update-/Migrationspfade müssen vor Hochrisiko-Produktiveinsatz weiterhin auf realen Geräten geprüft werden.
@@ -122,6 +121,13 @@ Exakter Offline-/Repro-Build: [`BUILD-RUNBOOK.md`](docs/release/BUILD-RUNBOOK.md
 | 简体中文 | [`Master Architecture - ZH-CN`](docs/datasheets/GeDefense-Mobile-Master-Architecture-ZH-CN.pdf) |
 
 ## Neueste Änderungen / Changelog
+
+### Version 1.0.2 (VersionCode 83) — Shizuku Level-2 Active Defense, R8-Fix & Pre-Install / TITAN / TUF Suite (seit `0.31.0`)
+* **Shizuku Level-2 Brücke & R8-Fix (`1.0.2` / VC 83):** `TitanShizukuUserService`, `BinderContainer`, `ITitanShizukuBridge*` und `moe.shizuku.server.**` über `proguard-rules.pro` geschützt, `GeDefenseApplication.onCreate()` gegen `:titan_shizuku`-Start unter Shell-UID abgesichert, `SIGPIPE`-Bug bei großem `dumpsys appops`-Stream behoben, `ensurePermission()` verdrahtet und aktive Level-2-Abwehr ohne Device Owner (`am force-stop`, `pm suspend`/`disable-user`/`uninstall`, AppOps-Sensor-/Clipboard-Sperre, Spyware-Audit mit SBC `PERSIST`/`CRED` sowie Verifier-/Doze-/Private-DNS-Härtung über feste argv-Allowlist) integriert.
+* **TUF-Feed-Guard, S12 PriorityRing & GIEF (`1.0.0`–`1.0.1`):** Manipulations- und Rollback-Schutz per `TufFeedGuard` inkl. CAS-Rollback auf `ThreatIndex`, `PriorityRing`-Diagnose, `gief/v1.0`-Export sowie verdrahteter `threat_iocs_v1.tsv`-Loader (ehrlicher `ABSENT`-Status ohne gebündelte Dritt-Feeds).
+* **Pre-Install APK-Inspektor, Offline-Forensik & InstallGuard (`0.33.0`–`1.0.1`):** `PreInstallInspectorActivity` (SAF / `content://` APK-, Signatur-, DEX/ELF- und Polyglot-Prüfung ohne Auto-Install), begrenzter `bugreport.zip`/AndroidQF-Parser, `InstallGuard`-Provenance, Multi-Familien-SBC (`PROV`/`EXEC`/`C2`) und `PermitV1`-Quarantäne-Freigabe.
+* **TITAN Device Owner & Witness-Checkpoints (`0.31.1`–`1.0.1`):** Erweiterter `TitanPolicyManager` (Always-on-VPN-Lockdown, 2G-Sperre, USB-Data-Signaling, MTE, Common Criteria, Kamera-/Screen-Capture-/Sensor-/Accessibility-Kontrolle, Network-/Security-Logs — live im Android-15-Emulator verifiziert), `TitanWitnessCoordinator` (`ECDSA-P256-SHA256` + optional `ML-DSA-87`) und 16-MiB-`EvidenceLedger`-Rollover (`0.31.1`).
+* **Aktualisierter Update-Screen (`1.0.2`):** Release-Highlights in `UpdateExperienceActivity` für alle 4 Sprachen (`en`, `de`, `ru`, `zh-CN`) auf `1.0.x` aktualisiert.
 
 ### Version 0.31.0 (VersionCode 62) — Kuratierter 626-Regel Telemetry Shield, Malicious Telemetry & Anti-Retry-Storm-Schutz
 * **626-Regel Privacy Intelligence Core:** Ausbau von [`privacy_intelligence_v1.tsv`](app/src/main/assets/privacy_intelligence_v1.tsv) von 27 auf 626 lizenzgeprüfte Regeln (OEM-Telemetrie für Xiaomi/HyperOS, Samsung, Huawei, Oppo/ColorOS/HeyTap, Vivo, Motorola; Analytics, Ads, Attribution, Crash/Diagnostics) inklusive **34 `ESSENTIAL_*`-Schutzausnahmen** (FCM-Push, Captive-Portal, Play Integrity, OEM-OTA/Cloud/IoT) und **19 verifizierten `ENCRYPTED_DNS`-Bootstrap-Hosts** (`CONSERVATIVE`: 262 aktive Block-Regeln, `BALANCED`: 417, `STRICT`: 584).

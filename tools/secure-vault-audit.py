@@ -7,15 +7,25 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "app/src/main/java/de/visiongaia/gedefense/mobile"
 
-vault = (JAVA / "SecureTelemetryVault.kt").read_text()
-secrets = (JAVA / "AndroidSecrets.kt").read_text()
-evidence = (JAVA / "AndroidEvidence.kt").read_text()
+vault = (JAVA / "SecureTelemetryVault.kt").read_text(encoding="utf-8")
+secrets = (JAVA / "AndroidSecrets.kt").read_text(encoding="utf-8")
+evidence = (JAVA / "AndroidEvidence.kt").read_text(encoding="utf-8")
 CORE = ROOT / "core/src/main/kotlin/de/visiongaia/gedefense/mobile/core"
-ledger = (CORE / "EvidenceLedger.kt").read_text()
-envelope = (CORE / "AeadVaultEnvelope.kt").read_text()
-manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
-backup = (ROOT / "app/src/main/res/xml/data_extraction_rules.xml").read_text()
-signer = (JAVA / "HybridArtifactSigner.kt").read_text()
+ledger = "\n".join(
+    (CORE / name).read_text(encoding="utf-8")
+    for name in (
+        "EvidenceLedger.kt",
+        "EvidenceLedgerTypes.kt",
+        "EvidenceLedgerCodec.kt",
+        "EvidenceLedgerRollover.kt",
+        "EvidenceLedgerHead.kt",
+        "EvidenceRecoveryArchive.kt",
+    )
+)
+envelope = (CORE / "AeadVaultEnvelope.kt").read_text(encoding="utf-8")
+manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+backup = (ROOT / "app/src/main/res/xml/data_extraction_rules.xml").read_text(encoding="utf-8")
+signer = (JAVA / "HybridArtifactSigner.kt").read_text(encoding="utf-8")
 
 required_android_vault = [
     'AndroidSecrets.aes256Gcm',
@@ -73,7 +83,7 @@ sensitive = {
     'ScannerStateCache.kt': 'VaultDomain.SCANNER_STORAGE',
 }
 for name, domain in sensitive.items():
-    text = (JAVA / name).read_text()
+    text = (JAVA / name).read_text(encoding="utf-8")
     if 'SecureSnapshotStore(' not in text or domain not in text:
         raise SystemExit(f'SECURE_VAULT_FAIL store_not_encrypted={name}')
     if 'core.AuthenticatedSnapshotStore' in text:
@@ -91,7 +101,7 @@ for name, domain in sensitive.items():
 # VPN disclosure is authorization metadata, not sensitive telemetry. It remains plaintext but the
 # active authentication key is now update-stable. The historical direct AndroidKeyStore HMAC is
 # read-only migration material; if that OEM key is unusable, explicit re-acceptance is required.
-disclosure = (JAVA / 'VpnDisclosureStore.kt').read_text()
+disclosure = (JAVA / 'VpnDisclosureStore.kt').read_text(encoding="utf-8")
 for token in (
     'AuthenticatedSnapshotStore(',
     'VaultDomain.VPN_DISCLOSURE',
@@ -106,7 +116,7 @@ for token in (
 if 'SecureSnapshotStore(' in disclosure:
     raise SystemExit('SECURE_VAULT_FAIL disclosure_receipt_coupled_to_sensitive_vault')
 
-snapshot_store = (CORE / 'AuthenticatedSnapshotStore.kt').read_text()
+snapshot_store = (CORE / 'AuthenticatedSnapshotStore.kt').read_text(encoding="utf-8")
 for token in (
     'readPayloadWithoutAuthenticationForAeadRecovery',
     'Returned bytes are UNTRUSTED',
@@ -130,7 +140,7 @@ legacy_hmac_pos = vault.find('legacyAuthenticatedStore?.let')
 if raw_recovery_pos < 0 or legacy_hmac_pos < 0 or raw_recovery_pos > legacy_hmac_pos:
     raise SystemExit('SECURE_VAULT_FAIL encrypted_recovery_must_precede_legacy_oem_hmac')
 
-scanner = (JAVA / 'ScannerStateCache.kt').read_text()
+scanner = (JAVA / 'ScannerStateCache.kt').read_text(encoding="utf-8")
 if 'VaultDomain.SCANNER_APPS' not in scanner:
     raise SystemExit('SECURE_VAULT_FAIL scanner_app_domain_missing')
 
@@ -175,15 +185,15 @@ for token in (
 for path in JAVA.glob('*.kt'):
     if path.name in {'WrappedHotPathKeys.kt', 'PersistentVaultKeys.kt'}:
         continue
-    if 'AES/GCM/NoPadding' in path.read_text() and path.name not in {'HardwareDerivedVaultKeys.kt'}:
+    if 'AES/GCM/NoPadding' in path.read_text(encoding="utf-8") and path.name not in {'HardwareDerivedVaultKeys.kt'}:
         raise SystemExit(f'SECURE_VAULT_FAIL android_aead_implementation={path.name}')
 for path in CORE.glob('*.kt'):
     if path.name == 'AeadVaultEnvelope.kt':
         continue
-    if 'AES/GCM/NoPadding' in path.read_text():
+    if 'AES/GCM/NoPadding' in path.read_text(encoding="utf-8"):
         raise SystemExit(f'SECURE_VAULT_FAIL duplicate_aead_implementation={path.name}')
 
-derived = (JAVA / 'HardwareDerivedVaultKeys.kt').read_text()
+derived = (JAVA / 'HardwareDerivedVaultKeys.kt').read_text(encoding="utf-8")
 for token in (
     'VisionGaiaTechnology/VaultRootMaterial/v1',
     'VisionGaiaTechnology/VaultDomainKdf/v1',
@@ -196,7 +206,7 @@ for token in (
     if token not in derived:
         raise SystemExit(f'SECURE_VAULT_FAIL hardware_prf_profile={token}')
 
-persistent = (JAVA / 'PersistentVaultKeys.kt').read_text()
+persistent = (JAVA / 'PersistentVaultKeys.kt').read_text(encoding="utf-8")
 for token in (
     'ROOT_PRF_ALIAS = "vgt.gedefense.mobile.vault.root-prf.v1"',
     'AndroidSecrets.hmacSha256(ROOT_PRF_ALIAS, preferStrongBox = false)',
@@ -243,7 +253,7 @@ if 'SecureTelemetryVault.hotPathHmacKey(VaultDomain.EVIDENCE)' not in evidence:
 for alias in ('vgt.gedefense.mobile.evidence.hmac.v2', 'vgt.gedefense.mobile.evidence.hmac.v1'):
     if alias not in evidence:
         raise SystemExit(f'SECURE_VAULT_FAIL evidence_legacy_hmac={alias}')
-xdr_store = (JAVA / 'XdrEventStore.kt').read_text()
+xdr_store = (JAVA / 'XdrEventStore.kt').read_text(encoding="utf-8")
 if 'SecureTelemetryVault.hotPathHmacKey(VaultDomain.XDR_EVENTS)' not in xdr_store:
     raise SystemExit('SECURE_VAULT_FAIL xdr_hot_path_hmac_profile')
 for alias in ('vgt.gedefense.mobile.xdr-events.hmac.v3', 'vgt.gedefense.mobile.xdr-events.hmac.v2'):
@@ -279,7 +289,7 @@ for token in (
     if token not in evidence:
         raise SystemExit(f'SECURE_VAULT_FAIL evidence_startup_boundary={token}')
 preflight_index = evidence.find('SecureTelemetryVault.preflightHotPath(VaultDomain.EVIDENCE)')
-create_index = evidence.find('BootstrapResult(create(context), null)')
+create_index = evidence.find('BootstrapResult(created.first, null, created.second)')
 if preflight_index < 0 or create_index < 0 or preflight_index >= create_index:
     raise SystemExit('SECURE_VAULT_FAIL evidence_preflight_order')
 for token in (
@@ -291,7 +301,7 @@ for token in (
 ):
     if token not in ledger:
         raise SystemExit(f'SECURE_VAULT_FAIL unavailable_evidence_store={token}')
-runtime = (JAVA / 'AppRuntime.kt').read_text()
+runtime = "\n".join(p.read_text(encoding='utf-8') for p in sorted(JAVA.glob('AppRuntime*.kt')))
 for token in (
     'MAX_RECORDS = 128',
     'ArrayDeque<VaultRecoveryRecord>(MAX_RECORDS)',

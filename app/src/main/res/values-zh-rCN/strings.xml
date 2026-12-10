@@ -141,7 +141,7 @@
     <string name="vpn_full_guarded">Full Flow 已保护</string>
     <string name="live_flow_title">实时 Full-Flow 流量</string>
     <string name="full_flow_enable_for_live">启用 Full Flow Beta 以查看按应用、带目标信息的实时流量。</string>
-    <string name="full_flow_summary" tools:ignore="PluralsCandidate">%1$d 个活动流 · TX %2$s · RX %3$s · 已阻断 %4$d</string>
+    <string name="full_flow_summary" tools:ignore="PluralsCandidate">%1$d 个活动流 · 会话共打开 %2$d · TX %3$s · RX %4$s · 已阻断 %5$d</string>
     <string name="full_flow_app_detail" tools:ignore="PluralsCandidate">%1$d 活动 · %2$d 阻断 · %3$d 关联 · %4$d 注释</string>
     <string name="geo_database_ready" tools:ignore="PluralsCandidate">本地国家/地区数据库已就绪 · %1$,d 个范围 · 更新于 %2$s</string>
     <string name="geo_database_missing">本地国家/地区数据库未就绪。请同步 feeds 以下载并验证。</string>
@@ -154,6 +154,10 @@
     <string name="status_full_guarded">Full Flow 防护已启用。</string>
     <string name="status_full_flow_failed">原生传输发生故障后，Full Flow 已安全停止。</string>
     <string name="ui_active_flows">活动流</string>
+    <string name="ui_opened_flows">会话打开流</string>
+    <string name="privacy_decision_counts" tools:ignore="PluralsCandidate">隐私决策：观察 %1$d · 阻止 %2$d</string>
+    <string name="privacy_encrypted_dns_counts" tools:ignore="PluralsCandidate">加密 DNS / 端口 853：观察 %1$d · 阻止 %2$d</string>
+    <string name="privacy_private_dns_conservative_hint" tools:ignore="PluralsCandidate">已观察到 %1$d 次 853 端口 Private DNS（DoT/DoQ），但未阻止。CONSERVATIVE 仅观察 853；如需阻止，请使用 BALANCED 或 STRICT。</string>
     <string name="ui_apps_active">活动应用</string>
     <string name="ui_authenticated">已认证</string>
     <string name="ui_baseline">基线</string>
@@ -540,6 +544,18 @@
     <string name="xdr_sensor_sentinel">Network Port Sentinel</string>
     <string name="port_sentinel_confirm">确认</string>
     <string name="titan_title">TITAN</string>
+    <string name="titan_shizuku_title">TITAN SHELL · SHIZUKU</string>
+    <string name="titan_shizuku_body">免 Root 的 Level 2 桥接。通过固定 argv 白名单支持间谍软件 AppOps/无障碍审计（SBC PERSIST/CRED）、隔离冻结与强停、安装验证加固及 Doze 保活。</string>
+    <string name="titan_shizuku_status" tools:ignore="PluralsCandidate">能力级别：%1$s</string>
+    <string name="titan_shizuku_authorize">请求 Shizuku 授权</string>
+    <string name="titan_shizuku_authorize_result" tools:ignore="PluralsCandidate">能力级别：%1$s · 权限：%2$s</string>
+    <string name="titan_shizuku_audit">间谍软件审计（AppOps 与无障碍）</string>
+    <string name="titan_shizuku_audit_result" tools:ignore="PluralsCandidate">能力级别：%1$s · OK=true\n无障碍：%2$d · 剪贴板：%3$d · 麦克风：%4$d · 悬浮窗：%5$d\nSBC 信号：%6$d · 加密 DNS：%7$s</string>
+    <string name="titan_shizuku_harden">应用系统加固与 Doze 保护</string>
+    <string name="titan_shizuku_harden_confirm">通过 Shizuku 免 Root 启用安装包/ADB 验证、GeDefense Doze 电池白名单以及加密 Private DNS（dns.quad9.net）。</string>
+    <string name="titan_shizuku_harden_apply">应用加固</string>
+    <string name="titan_shizuku_probe">检查后台 AppOps</string>
+    <string name="titan_shizuku_probe_result" tools:ignore="PluralsCandidate">能力级别：%1$s · OK=%2$s\n%3$s</string>
     <string name="titan_subtitle">Device Owner 加固 · 操作系统级响应与策略强制</string>
     <string name="titan_open">打开 TITAN</string>
     <string name="titan_admin_label">GeDefense TITAN 设备策略控制器</string>
@@ -623,6 +639,20 @@
     <string name="titan_ca_confirm_title">安装托管 CA 证书？</string>
     <string name="titan_ca_confirm_body">Subject：%1$s\n\nIssuer：%2$s\n到期：%3$s\nSHA-256：%4$s\n\n这会更改托管设备的信任库。仅在你已独立确认信任此 CA 时继续。</string>
     <string name="titan_ca_install">安装 CA 证书</string>
+    <string name="titan_witness_title">本地 Witness 账本</string>
+    <string name="titan_witness_body">仅在本机保存的 HMAC-SHA256 检查点，覆盖 Evidence 账本尾部。没有配对、远程验证器或传输；READY 仅表示已持久保存一个经过认证的检查点。Full Flow 激活时，周期性刷新最多每 30 分钟执行一次，卡片不会声称存储信封中不存在的签名。</string>
+    <string name="titan_witness_state_ready">READY</string>
+    <string name="titan_witness_state_unpaired">UNPAIRED</string>
+    <string name="titan_witness_checkpoints">检查点：%1$d</string>
+    <string name="titan_witness_sequence">序列：%1$d</string>
+    <string name="titan_witness_none">尚未保存任何检查点。</string>
+    <string name="titan_witness_signature">分离签名：%1$s</string>
+    <string name="titan_witness_unsigned">无（仅 HMAC-SHA256）</string>
+    <string name="titan_witness_last_checkpoint">最后检查点：%1$s</string>
+    <string name="titan_witness_last_attempt">最后刷新尝试：%1$s</string>
+    <string name="titan_witness_last_failure">最后失败：%1$s</string>
+    <string name="titan_witness_no_failure">未记录刷新失败。</string>
+    <string name="titan_witness_refresh">立即创建 Witness 检查点</string>
     <string name="ui_feed_ratio">%1$d/%2$d</string>
     <string name="hardening_score_pending">--/100</string>
 
@@ -823,6 +853,73 @@
     <string name="titan_light_state_active">TITAN LIGHT · 设备管理员已激活</string>
     <string name="titan_light_state_body">经典 Android 设备管理员已激活。TITAN Light 可执行支持的本地加固和响应控制；完整 MDM 仍需要 Device Owner。</string>
     <string name="titan_light_wipe_warning" tools:ignore="PluralsCandidate">可选：密码连续失败 %1$d 次后 Android 可以擦除设备。仅在明确需要此破坏性策略时启用。</string>
+    <string name="titan_pol_title">企业策略控制</string>
+    <string name="titan_pol_body">Device Owner 可用的遥测、连接、传感器与平台加固策略。每个操作都需要明确确认并显示平台结果代码，不会自动开启任何项。</string>
+    <string name="titan_pol_owner_required">需要 DEVICE OWNER</string>
+    <string name="titan_pol_owner_hint">TITAN 在此设备上不是 Device Owner。下方所有控件保持禁用；不会应用、排队或模拟任何策略。</string>
+    <string name="titan_pol_state_hint">仅日志记录、MTE 与 Common Criteria 的状态可读取。其他区块只显示上次操作的结果。</string>
+    <string name="titan_pol_api_unavailable">此设备不可用：需要 %1$s（API %2$d）。</string>
+    <string name="titan_pol_group_telemetry">遥测</string>
+    <string name="titan_pol_group_connectivity">连接</string>
+    <string name="titan_pol_group_sensors">传感器与采集</string>
+    <string name="titan_pol_group_platform">平台加固</string>
+    <string name="titan_pol_last_result">上次结果</string>
+    <string name="titan_pol_result_ok">已应用</string>
+    <string name="titan_pol_result_failed">失败</string>
+    <string name="titan_pol_result_events" tools:ignore="PluralsCandidate">聚合日志事件数：%1$d。</string>
+    <string name="titan_pol_state_on">开</string>
+    <string name="titan_pol_state_off">关</string>
+    <string name="titan_pol_confirm_title">确认策略变更</string>
+    <string name="titan_pol_confirm_body">%1$s\n\nTITAN 将立即在全设备范围应用，并报告平台结果代码。</string>
+    <string name="titan_pol_confirm_destructive_body">%1$s\n\n这会在全设备范围限制系统功能，直到被明确撤销前一直生效。</string>
+    <string name="titan_pol_confirm_read_body">%1$s\n\nTITAN 读取平台日志存储并报告聚合事件数量，不导出任何日志内容。</string>
+    <string name="titan_pol_review">检查</string>
+    <string name="titan_pol_required_field">此字段为必填项。</string>
+    <string name="titan_pol_enable">启用</string>
+    <string name="titan_pol_disable">禁用</string>
+    <string name="titan_pol_restore">恢复</string>
+    <string name="titan_pol_allow">允许</string>
+    <string name="titan_pol_retrieve">获取</string>
+    <string name="titan_pol_grant">授予</string>
+    <string name="titan_pol_deny">拒绝</string>
+    <string name="titan_pol_pin_host">固定主机</string>
+    <string name="titan_pol_set_list">设置列表</string>
+    <string name="titan_pol_netlog_title">网络日志记录</string>
+    <string name="titan_pol_netlog_body">平台级 DNS 与连接日志记录。获取操作只返回聚合事件数，绝不显示原始日志条目。</string>
+    <string name="titan_pol_seclog_title">安全日志记录</string>
+    <string name="titan_pol_seclog_body">用于重启前分析的安全日志。获取操作只返回可用事件数量，绝不含内容。</string>
+    <string name="titan_pol_usb_title">USB 数据信号</string>
+    <string name="titan_pol_usb_body">切断 USB 数据线，同时保持充电可用。需要 Android 12 或更高版本。当前值无法通过 DPC API 读取。</string>
+    <string name="titan_pol_2g_title">蜂窝 2G</string>
+    <string name="titan_pol_2g_body">移除蜂窝网络的 2G 回退。需要 Android 14 或更高版本及调制解调器支持。当前值无法通过 DPC API 读取。</string>
+    <string name="titan_pol_dns_title">Private DNS 指定主机</string>
+    <string name="titan_pol_dns_body">将一台 DoT 主机固定为设备范围的 Private DNS 模式。主机名会在本地和平台侧校验。</string>
+    <string name="titan_pol_a11y_title">允许的无障碍服务</string>
+    <string name="titan_pol_a11y_body">限制哪些应用可以作为无障碍服务运行。包名以逗号分隔，TITAN 会校验每个条目。</string>
+    <string name="titan_pol_sensor_title">传感器权限</string>
+    <string name="titan_pol_sensor_body">为单个应用授予或拒绝一项敏感权限。允许：CAMERA、RECORD_AUDIO、ACCESS_FINE_LOCATION、ACCESS_COARSE_LOCATION、BODY_SENSORS。</string>
+    <string name="titan_pol_camera_title">摄像头</string>
+    <string name="titan_pol_camera_body">在全设备范围禁用摄像头，包括系统应用。可通过“允许”恢复。</string>
+    <string name="titan_pol_capture_title">屏幕采集</string>
+    <string name="titan_pol_capture_body">在全设备范围阻止截图和录屏。可通过“允许”恢复。</string>
+    <string name="titan_pol_mte_title">MTE 策略</string>
+    <string name="titan_pol_mte_body">Memory Tagging Extension 策略。需要 Android 14 或更高版本；实际执行还取决于 SoC。</string>
+    <string name="titan_pol_cc_title">Common Criteria 模式</string>
+    <string name="titan_pol_cc_body">Common Criteria 模式会强化平台安全要求。需要 Android 11 或更高版本。</string>
+    <string name="titan_pol_dns_label">DoT 主机名</string>
+    <string name="titan_pol_dns_hint">dns.example.net</string>
+    <string name="titan_pol_dns_confirm">%1$s 将被固定为设备范围的 Private DNS 主机。无法使用该主机的应用，其 DNS 解析将失败关闭（fail closed）。变更立即生效。</string>
+    <string name="titan_pol_a11y_label">包名，以逗号分隔</string>
+    <string name="titan_pol_a11y_hint">com.example.service, org.example.a11y</string>
+    <string name="titan_pol_a11y_confirm">只有以下应用可以作为无障碍服务运行：\n\n%1$s\n\n变更立即生效。</string>
+    <string name="titan_pol_a11y_confirm_empty">未输入任何包名。空列表会阻止所有无障碍服务（包括屏幕阅读器和切换访问），直到设置新的列表。变更立即生效。</string>
+    <string name="titan_pol_sensor_package_label">包名</string>
+    <string name="titan_pol_sensor_package_hint">com.example.app</string>
+    <string name="titan_pol_sensor_permission_label">权限</string>
+    <string name="titan_pol_sensor_permission_hint">android.permission.CAMERA</string>
+    <string name="titan_pol_sensor_confirm">将把 %1$s 设为 %2$s，目标包名为 %3$s。变更立即生效。</string>
+    <string name="titan_pol_sensor_granted">已授予</string>
+    <string name="titan_pol_sensor_denied">已拒绝</string>
     <string name="xdr_fact_analysis_mode">分析模式</string>
     <string name="xdr_fact_approval">批准状态</string>
     <string name="xdr_fact_capability_score">能力评分</string>
@@ -1108,18 +1205,21 @@
     <string name="scanner_install_guard_stage_fast">快速判定</string>
     <string name="scanner_install_guard_stage_deep">深度扫描</string>
     <string name="scanner_install_guard_active_body">%1$s · %2$s</string>
+    <string name="scanner_check_apk">检查 APK</string>
+    <string name="scanner_check_apk_body">为单个 APK 打开安装前检查器。它检查元数据与签名身份，但不会安装、修改或上传任何内容。</string>
+    <string name="scanner_check_apk_failed">安装前检查器不可用。</string>
     <string name="live_policy_refresh_failed_stopped">策略已保存，但无法刷新当前 VPN。为避免继续执行过期规则，保护已停止。</string>
 
     <string name="update_experience_title">GeDefense 已更新</string>
     <string name="update_experience_subtitle">查看本版本的安全变更并刷新保护状态。</string>
     <string name="update_experience_version">版本 %1$s</string>
     <string name="update_experience_whats_new">更新内容</string>
-    <string name="update_experience_threat_title">被动 TLS-SNI 与 QUIC 解析</string>
-    <string name="update_experience_threat_body">GaiaNet 无需 Root 或 MITM-CA 即可被动解析 TLS ClientHello（SNI、ALPN、JA3/JA4）与 QUIC Initial 域名，并内置离线 GeoIP 数据库。</string>
-    <string name="update_experience_state_title">智能防火墙与 7 天外泄图谱</string>
-    <string name="update_experience_state_body">通过 PackageEgressGate 为每个应用设置完全拦截、仅局域网、禁止新域名或禁止后台，并在大图谱中查看 24h / 48h / 7d 流量。</string>
-    <string name="update_experience_flow_title">磨砂通知卡片、LAN 与 XDR 修复</string>
-    <string name="update_experience_flow_body">自适应绿/红双态紧凑通知卡片、准确的 HyperOS SELinux 检测、增强的 Wi-Fi 局域网扫描与更稳健的 WireGuard 支持。</string>
+    <string name="update_experience_threat_title">安装前 APK 检测与离线取证</string>
+    <string name="update_experience_threat_body">在安装前本地审查 APK 签名、安装来源、DEX/ELF 载荷、多态伪装以及 bugreport.zip / AndroidQF 取证归档。</string>
+    <string name="update_experience_state_title">TITAN 隔离、Witness 与 Shizuku</string>
+    <string name="update_experience_state_body">多家族 SBC 协同隔离与 Permit 放行控制、ECDSA P-256 / 可选 ML-DSA-87 Witness 检查点，以及修复后的 Shizuku 正式版桥接。</string>
+    <string name="update_experience_flow_title">TUF 订阅防护、隐私盾与日志滚动</string>
+    <string name="update_experience_flow_body">实时威胁情报防篡改与防回滚保护、追踪器与 DNS 隧道拦截、16-MiB 证据账本无感滚动及 16-KiB 页兼容。</string>
     <string name="update_experience_security_check">安全刷新</string>
     <string name="update_experience_ready">已准备好同步最新 Threat Intelligence 并激活保护。</string>
     <string name="update_experience_sync_progress">正在更新 Threat Intelligence · 已处理 %1$d/%2$d 个来源</string>
@@ -1156,4 +1256,123 @@
     <string name="notif_card_badge_clean">GEDEFENSE · 安全</string>
     <string name="notif_card_badge_alert">GEDEFENSE · 警报</string>
     <string name="notif_card_metrics">%1$d 个活动流 · 已阻止 %2$d</string>
+    <!-- MP-8 安装前 APK 检查器 (zh-rCN) -->
+    <string name="preinstall_title">安装前检查</string>
+    <string name="preinstall_subtitle">在安装程序处理之前检查 APK</string>
+    <string name="preinstall_pick">选择 APK</string>
+    <string name="preinstall_pick_other">选择其他 APK</string>
+    <string name="preinstall_retry">重新检查</string>
+    <string name="preinstall_cancel">取消检查</string>
+    <string name="preinstall_cancelled">检查已取消，未保留任何文件。</string>
+    <string name="preinstall_scanning">正在检查 APK</string>
+    <string name="preinstall_stage_read">正在将文件受限读入应用缓存…</string>
+    <string name="preinstall_stage_metadata">正在读取包元数据和签名证书…</string>
+    <string name="preinstall_stage_policy">正在评估检查结果…</string>
+    <string name="preinstall_idle_title">未选择 APK</string>
+    <string name="preinstall_idle_body">通过文件管理器使用 GeDefense 打开 APK，或在此选择。检查器只在本地读取文件、报告结果，绝不执行安装。</string>
+    <string name="preinstall_unknown_apk">未知 APK</string>
+    <string name="preinstall_hero_meta">%1$s · %2$s</string>
+    <string name="preinstall_verdict_count" tools:ignore="PluralsCandidate">检查结果：%1$d</string>
+    <string name="preinstall_verdict_clear">无需要处理的发现</string>
+    <string name="preinstall_verdict_review">建议人工复核</string>
+    <string name="preinstall_verdict_high">高风险</string>
+    <string name="preinstall_verdict_critical">严重风险</string>
+    <string name="preinstall_verdict_info">提示</string>
+    <string name="preinstall_sev_info">提示</string>
+    <string name="preinstall_sev_review">复核</string>
+    <string name="preinstall_sev_high">高</string>
+    <string name="preinstall_sev_critical">严重</string>
+    <string name="preinstall_findings_title" tools:ignore="PluralsCandidate">检查结果：%1$d</string>
+    <string name="preinstall_clean_title">无需要处理的发现</string>
+    <string name="preinstall_clean_body">静态元数据检查未发现策略问题。这不代表可信，也不替代完整的安全审查。</string>
+    <string name="preinstall_facts_title">包信息</string>
+    <string name="preinstall_meta_package">包名</string>
+    <string name="preinstall_meta_size">大小</string>
+    <string name="preinstall_meta_target_sdk">targetSdk</string>
+    <string name="preinstall_meta_debuggable">可调试</string>
+    <string name="preinstall_meta_installed">已安装</string>
+    <string name="preinstall_meta_signer">签名者 SHA-256</string>
+    <string name="preinstall_meta_file_hash">APK SHA-256</string>
+    <string name="preinstall_meta_install_source">安装来源</string>
+    <string name="preinstall_meta_delivered_by">传递来源</string>
+    <string name="preinstall_meta_uri_source">URI 授权机构</string>
+    <string name="preinstall_value_yes">是</string>
+    <string name="preinstall_value_no">否</string>
+    <string name="preinstall_value_unknown">未知</string>
+    <string name="preinstall_installed_version">已安装版本 %1$s</string>
+    <string name="preinstall_not_installed">未安装</string>
+    <string name="preinstall_permissions_title" tools:ignore="PluralsCandidate">声明的权限：%1$d</string>
+    <string name="preinstall_permissions_none">未声明权限。</string>
+    <string name="preinstall_permissions_more" tools:ignore="PluralsCandidate">另有 %1$d 项</string>
+    <string name="preinstall_notes_title">本次检查的边界</string>
+    <string name="preinstall_note_no_install">此界面不会安装或启动安装。安装仍由系统单独决定。</string>
+    <string name="preinstall_note_static">仅静态元数据检查：不进行 APK 签名的密码学验证，也不分析运行时行为。</string>
+    <string name="preinstall_note_cache">APK 从受限的私有缓存副本（最大 256 MiB）读取，检查后即删除。</string>
+    <string name="preinstall_error_title">无法检查</string>
+    <string name="preinstall_error_uri">来源不是有效的 content:// URI。</string>
+    <string name="preinstall_error_scheme">仅接受 content:// 来源。file:// 及其他协议已被阻止。</string>
+    <string name="preinstall_error_traversal">来源包含路径遍历序列。</string>
+    <string name="preinstall_error_malformed">来源语法无效（长度、字符或转义）。</string>
+    <string name="preinstall_error_authority">来源没有有效的 URI 授权机构。</string>
+    <string name="preinstall_error_mime">内容不是 Android 包（MIME：%1$s）。</string>
+    <string name="preinstall_error_size">文件超过 256 MiB 限制。</string>
+    <string name="preinstall_error_empty">文件为空。</string>
+    <string name="preinstall_error_not_apk">文件不是有效的 APK 归档（缺少 AndroidManifest.xml）。</string>
+    <string name="preinstall_error_archive">归档已损坏或无法读取。</string>
+    <string name="preinstall_error_archive_limits">归档声明的结构超出本次受限检查的允许范围。</string>
+    <string name="preinstall_error_metadata">无法读取包元数据。</string>
+    <string name="preinstall_error_io">无法读取文件。</string>
+    <string name="preinstall_error_access">对来源的访问被拒绝。</string>
+    <string name="preinstall_error_picker">没有可用的系统文档选择器。</string>
+    <string name="preinstall_error_unexpected">检查出现意外错误。</string>
+    <string name="preinstall_error_busy">另一项检查仍在进行，请稍后重试。</string>
+    <string name="preinstall_finding_unmapped">%1$s：%2$s</string>
+    <string name="preinstall_finding_apk_package_name_invalid">声明的包名不是有效的 Android 包名。</string>
+    <string name="preinstall_finding_apk_package_name_case_collision">包名与已安装包仅大小写不同。</string>
+    <string name="preinstall_finding_apk_package_name_collision">该包已安装；安装将走替换路径。</string>
+    <string name="preinstall_finding_apk_signer_missing">无法读取可用的签名证书。</string>
+    <string name="preinstall_finding_apk_signer_changed">签名者与已安装包的签名者不同。</string>
+    <string name="preinstall_finding_apk_signer_baseline_missing">已安装版本的签名基线不可用，无法验证签名连续性。</string>
+    <string name="preinstall_finding_apk_installer_unknown">未知此 APK 的安装来源。</string>
+    <string name="preinstall_finding_apk_installer_third_party">APK 来自任意第三方应用。</string>
+    <string name="preinstall_finding_apk_installer_sideload">APK 通过系统安装程序或 adb 流程传递。</string>
+    <string name="preinstall_finding_apk_accessibility_overlay">无障碍服务与悬浮窗控制同时存在。</string>
+    <string name="preinstall_finding_apk_accessibility_sms">无障碍服务与短信访问同时存在。</string>
+    <string name="preinstall_finding_apk_device_admin_ui_control">设备管理器与无障碍或悬浮窗控制同时存在。</string>
+    <string name="preinstall_finding_apk_accessibility_install">无障碍服务与包安装同时存在。</string>
+    <string name="preinstall_finding_apk_overlay_install">悬浮窗控制与包安装同时存在。</string>
+    <string name="preinstall_finding_apk_sms_network">短信访问与网络访问同时存在。</string>
+    <string name="preinstall_finding_apk_surveillance_stack">同时声明摄像头、麦克风和定位权限。</string>
+    <string name="preinstall_finding_apk_debuggable">APK 被标记为可调试（debuggable）。</string>
+    <string name="preinstall_finding_apk_target_sdk_unknown">targetSdkVersion 缺失或无法读取。</string>
+    <string name="preinstall_finding_apk_target_sdk_old">targetSdk 低于支持基线（%1$d）。</string>
+    <string name="titan_permit_title">隔离 / Permit</string>
+    <string name="titan_permit_body">针对 GeDefense 当前隔离包的运营者复核。PermitV1 仅是复核权限：它不会解除隔离，也无法抑制 MALWARE.* 或 XDR.SELF_TAMPER 信号；每次放行仍需明确确认以及多家族 SBC 佐证。</string>
+    <string name="titan_permit_empty">当前没有处于隔离状态的包。</string>
+    <string name="titan_permit_truncated" tools:ignore="PluralsCandidate">仅显示前 %1$d 个处于隔离状态的包。</string>
+    <string name="titan_permit_metrics">SBC 家族：%1$d · 评分 %2$d</string>
+    <string name="titan_permit_provenance">Provenance：%1$s</string>
+    <string name="titan_permit_provenance_none">Provenance：无发现</string>
+    <string name="titan_permit_rules">XDR 规则：%1$s</string>
+    <string name="titan_permit_rules_none">XDR 规则：未观察到</string>
+    <string name="titan_permit_digest">已检查的二进制：%1$s</string>
+    <string name="titan_permit_digest_none">已检查的二进制：无可用摘要</string>
+    <string name="titan_permit_pill_required">需要 PERMIT</string>
+    <string name="titan_permit_pill_blocked">PERMIT 无法放行</string>
+    <string name="titan_permit_pill_incomplete">SBC 不完整</string>
+    <string name="titan_permit_pill_active">PERMIT %1$s</string>
+    <string name="titan_permit_issue">签发 Permit</string>
+    <string name="titan_permit_release">放行</string>
+    <string name="titan_permit_issue_title">签发安装 Permit</string>
+    <string name="titan_permit_issue_body">包：%1$s\n\n选择 permit 决定，并可选绑定到已检查的二进制摘要。放行时会强制校验绑定：二进制不同将使 permit 失效。</string>
+    <string name="titan_permit_ttl_authorized">AUTHORIZED · 30 天</string>
+    <string name="titan_permit_ttl_tolerated">TOLERATED · 24 小时</string>
+    <string name="titan_permit_digest_label">二进制摘要（可选）</string>
+    <string name="titan_permit_digest_hint">已检查 APK 集合的 SHA-256</string>
+    <string name="titan_permit_digest_invalid" tools:ignore="TypographyDashes">摘要必须为 16-128 个字符，可取 A-Z a-z 0-9 : _ / + = . -</string>
+    <string name="titan_permit_issue_confirm">为 %2$s 签发 %1$s？\n\nPermit 不会解除隔离，也无法抑制 MALWARE.* 或 XDR.SELF_TAMPER 信号。</string>
+    <string name="titan_permit_release_confirm">解除 %1$s 的隔离？\n\n需要有效的 permit 以及多家族 SBC 佐证。引擎会报告原始决策代码。</string>
+    <string name="titan_permit_outcome_issued">Permit 已签发：%1$s</string>
+    <string name="titan_permit_outcome_denied">放行被拒绝：%1$s</string>
+    <string name="titan_permit_no_broker">Permit 代理不可用；无法签发 permit。</string>
 </resources>

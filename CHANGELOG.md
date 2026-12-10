@@ -1,3 +1,347 @@
+## 1.0.2 — Shizuku Level-2 Active Defense, Release R8 Fix & Updated Release Screen
+
+- Version: `1.0.2` / version code `83`.
+- **ProGuard / R8 Keep:** Preserve `TitanShizukuUserService`, `TitanShizukuProvider`,
+  `ITitanShizukuBridge`, `moe.shizuku.api.BinderContainer`, and `moe.shizuku.server.**` so release
+  shrinking no longer breaks Binder unmarshalling or UserService instantiation.
+- **Process Boundary:** Guard `GeDefenseApplication.onCreate()` against initializing `AppRuntime` or
+  scheduling jobs inside Shizuku's `:titan_shizuku` shell-UID process (`Process.myUid() !=
+  applicationInfo.uid`), and pass `"titan_shizuku"` suffix instead of double package prefixing.
+- **Level-2 Shizuku Enforcement (`TitanShizukuOps`):** Expand `TitanShizukuUserService` fixed argv
+  allowlist (strictly without shell) to cover non-Device-Owner OS containment (`am force-stop`,
+  `pm suspend`/`disable-user`/`uninstall`, AppOps sensor/clipboard/background denial), OS hardening
+  (verify apps, Doze battery allowlist, Private DNS DoT), and real spyware surface audits
+  (`READ_CLIPBOARD`, `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW`, Accessibility services) feeding
+  `SbcFamily.PERSIST` and `SbcFamily.CRED`.
+- **Quarantine & Permission Wiring:** Wire Shizuku fallback into `TitanPolicyManager` (`enforceQuarantine`,
+  `setPackageSuspended`, `uninstallUserPackage`, `setPrivateDnsHost`), render quarantine controls on
+  standard devices when Shizuku is active, expose explicit authorization/audit/hardening buttons,
+  and request permission on demand when probing AppOps.
+- **UserService Stream Drain & Manifest:** Drain oversized `dumpsys appops` streams cleanly past
+  256 KiB without `SIGPIPE`, and declare `<queries><package android:name="moe.shizuku.privileged.api" /></queries>`.
+- **Update Experience Screen:** Refresh `UpdateExperienceActivity` release highlights across all 4
+  languages (`en`, `de`, `ru`, `zh-CN`) for `1.0.x`.
+
+## 1.0.1 — Wiring Completion
+
+- Version: `1.0.1` / version code `82`.
+- **S09 TUF:** publication gate in `refreshFeedHealth`/job/auto-sync; rejected feed policy retains the
+  previous `ThreatIndex`, writes `feed.tuf_reject` and XDR integrity event.
+- **IOC:** bounded `threat_iocs_v1.tsv` asset loader, `ThreatIocIndex` wired into
+  `StorageMalwareScanner`; absent asset stays honestly empty.
+- **GIEF:** real posture sources and `gief_*` diagnostic export; FULL only when all sources are FULL.
+- **S12:** `PriorityRing` used for bounded diagnostic event selection with explicit quotas.
+- **InstallGuard:** `getInstallSourceInfo` provenance ingestion, operator quarantine snapshot,
+  Permit issue/release UI with confirmation, SBC-EXEC from real DEX/ELF findings.
+- **Witness:** 30-minute periodic refresh on a worker, honest status card.
+- **Scanner:** bounded `bugreport.zip`/AndroidQF ZIP parser and `APK prüfen` entry point.
+- Tests: **250** app tests. Emulator/device execution remains to be completed.
+
+## 1.0.0 — Feature-Complete Integration Release
+
+- Version: `1.0.0` / version code `81`.
+- Consolidates the 0.34.0 Phase 2/3 completion pass: pre-install inspector + SAF, P-256/ML-DSA-87
+  witness signing (honest algorithm reporting), full god-file split, Titan X opt-in lab.
+- `:core:coreCheck`, 176 app unit tests, lint, assemble, all Python/Security/Readiness gates pass.
+- **Honest boundary:** no real-device execution of the new runtime paths; every device-specific
+  result remains `NOT_TESTED`. The 1.0.0 label is a source/feature baseline, not a hardware
+  certification.
+
+## 0.34.0 — Phase 2/3 Completion Pass (Second 5-Agent Wave)
+
+- Version: `0.34.0` / version code `80`.
+- **MP-8 complete:** `PreInstallInspectorActivity` (VIEW `content://` APK, SAF `OPEN_DOCUMENT`,
+  bounded 256-MiB stream, EOCD/ZIP-budget gate, signer/installer/permission inspection, Glass UI,
+  `FLAG_SECURE`) + `PreInstallUriPolicy` and 43 tests.
+- **MP-7 hybrid:** `WitnessCheckpointSigner` signs the canonical checkpoint body with real P-256
+  ECDSA when the platform KeyStore provides it, and real ML-DSA-87 only when Android 17+/KeyMint 5
+  supplies it; otherwise `mlDsaStatus=UNAVAILABLE`, no hybrid claim. `TitanWitnessCoordinator`
+  persists `signed/algorithm`, fail-closed verification, 21 tests.
+- **MP-10 complete:** `AppRuntime` 1454→352, `GeDefenseVpnService` 1604→380,
+  `TitanActivity` 1309→194, `AppRiskScanner` 1045→333; all modules <500 LOC, plus previous
+  `FullFlowAnalytics`/`XdrEngine` splits. Public APIs unchanged.
+- **Titan X lab:** standalone `titanx/` Rust crate (16 files, ~6.8k LOC, 0 external crates),
+  `titan_x.enabled=false`, NDK-r27c aarch64 build verified, 75 host tests, protocol/nftables/maps/
+  witness/fd-0 invariants; not integrated into the standard app and **NOT_TESTED on device**.
+- **Audits:** path-coupled gates updated to module globs (`AppRuntime*.kt`, `VpnService*.kt`,
+  `AppRisk*.kt`, `Titan*Section*.kt`, `Xdr*.kt`, `FullFlow*.kt`); security audit accepts the
+  marker-only `PreInstallUriPolicyTest` cleartext assertion and 22 activities.
+- Tests: **176** app tests. Real device remains `NOT_TESTED`.
+
+## 0.33.0 — Phase 2 Integration Checkpoint (5-Agent-Pass)
+
+- Version: `0.33.0` / version code `79`.
+- **MP-5 UI:** 10 enterprise policy blocks in `TitanActivity` (telemetry, connectivity, sensors/capture,
+  platform hardening), every action behind an explicit confirmation dialog, persistent last-result
+  display, device-owner/API gates and no auto-enable. 67 new keys in four locales.
+- **MP-7:** `EvidenceLedger.tailEvents()` (full verify before tail decode, fail-closed),
+  `TitanWitnessCoordinator` (monotonic sequence, HMAC checkpoint, `witness.checkpoint` event,
+  API-36 Advanced-Protection hook), `AppRuntime.refreshWitness()`. No hybrid-signature claim.
+- **MP-8:** `ThreatIocIndex` (8192 entries, domain label boundaries, SHA-256), `OfflineForensicsParser`
+  (bugreport/dumpsys/AndroidQF, 4 MiB/512 packages), `PreInstallInspectorPolicy` (signer/installer/
+  permission risk), storage-scanner integration for IOC, forensics and DEX triage.
+- **MP-9:** `InstallProvenancePolicy`, SBC-corroboration proof, `InstallGuard.quarantineRecommendation`,
+  PermitV1-gated release path, `PackageEgressGate.applyConfirmedQuarantine`. `AppRuntime` now wires
+  `PermitBroker` + `SbcFusionEngine` into `InstallGuard`; privacy `MALICIOUS_TELEMETRY` auto-quarantines
+  only after ≥ 2 corroborating SBC families.
+- **MP-10:** `FullFlowAnalytics` 1080→402 LOC and `XdrEngine` 1090→354 LOC, split into 11 modules.
+- App unit tests: **112** (was 55). New suites: MP-9 (22), MP-8 (21), MP-7 (14).
+- Remaining: pre-install `ACTION_VIEW` Activity, SAF/MediaStore picker, hybrid P-256/ML-DSA-87
+  signature over checkpoints, `TitanActivity`/`StorageMalwareScanner`/`OfflineForensicsParser`
+  still >500 LOC, Titan X, real-device verification.
+
+## 0.32.7 — Phase 2 Checkpoint: MP-8 DEX API Triage
+
+- Version: `0.32.7` / version code `78`.
+- `DexApiTriage`: bounded string-level DEX triage for `Runtime.exec`, `ProcessBuilder`,
+  `DexClassLoader`, `AccessibilityService`, `getDeviceId` and JNI `loadLibrary`; DEX 035–039 magic,
+  max 32 signals, offsets for analyst review only.
+- `StorageMalwareScanner` runs triage on standalone `.dex` files up to 4 MiB inside the existing
+  content budget and emits weighted `dex_api_*` findings.
+- Four new tests (55 total) cover non-DEX rejection, exec/class-loader, accessibility/JNI and DEX 039.
+- MP-8 remains partial: pre-install `ACTION_VIEW`, SAF/MediaStore fallback, domain/SHA-256 IOCs and
+  bugreport/AndroidQF parser are open.
+
+## 0.32.6 — Phase 2 Checkpoint: MP-8 Polyglot/Trailer Detection
+
+- Version: `0.32.6` / version code `77`.
+- `StoragePolyglotDetector`: bounded trailer inspection for JPEG (`FFD9`), PNG (`IEND`),
+  WebP (RIFF length), TIFF/DNG (embedded scan), plus embedded `ELF`, `dex`, `PK\x03\x04` and
+  high-entropy trailers.
+- Archive inspection: depth cap 8, entry cap 256, 64-MiB uncompressed budget, compression-ratio
+  bomb signal and nested-archive recursion.
+- `StorageMalwareScanner` now runs the detector for images and archives up to 8 MiB, charging the
+  existing content budget and adding weighted `polyglot_*` findings.
+- Six new app tests cover ELF/ZIP trailers, clean JPEG, WebP append, archive budget and safe ZIP.
+- MP-8 remains partial: pre-install `ACTION_VIEW` inspector, SAF/MediaStore fallback, domain/SHA-256
+  IOCs, DEX-API triage and bugreport/AndroidQF parser are open.
+
+## 0.32.5 — Phase 2 Checkpoint: S12 Priority Ring
+
+- Version: `0.32.5` / version code `76`.
+- `:core/PriorityRing.kt` — bounded S12 ring with `CRITICAL/HIGH/NORMAL/LOW`, per-class quotas,
+  deterministic LOW→NORMAL→HIGH eviction, CRITICAL preservation and a 4096 default capacity.
+- Core test covers quota enforcement, eviction order and drain semantics.
+- MP-7 remains partial: app-level witness coordinator, evidence-tail integration,
+  `HybridArtifactSigner` transport signature and the remaining S12 vault/ledger wiring are open.
+- MP-8/MP-9/Phase 3 remain open.
+
+## 0.32.4 — Phase 2 Checkpoint: Witness Checkpoint v1 & S09 TUF Guard
+
+- Version: `0.32.4` / version code `75`.
+- `:core/WitnessCheckpoint.kt` — `vgt-gedefense-witness-checkpoint-v1`:
+  canonical ledger-tail SHA-256, HMAC-SHA256 checkpoint body, device/sequence/timestamp binding,
+  constant-time verification, 200-row cap. The P-256/ML-DSA-87 transport signature remains the
+  platform `HybridArtifactSigner` boundary; no unverified hybrid claim is made here.
+- `:core/TufFeedGuard.kt` — S09 guard: monotonic epoch, 20% deletion cap, hard 8192-rule cap,
+  empty-feed rejection.
+- Core tests cover witness binding/tamper and TUF epoch/deletion/acceptance.
+- S12 priority ring/quota and app-level witness coordinator integration remain open, as do MP-8/MP-9.
+
+## 0.32.3 — Phase 2 Checkpoint: GIEF / SBC Core & Shizuku UI
+
+- Version: `0.32.3` / version code `74`.
+- `:core/GiefEnvelope.kt` — `gief/v1.0`, `FULL|PARTIAL|MINIMAL|UNAVAILABLE`, bounded sources and
+  blindspots; a blindspot can never produce a FULL claim.
+- `:core/SbcFusionEngine.kt` — `sbc/fusion/v1`, closed 8-family enum
+  (`SBC-PROV-01`..`SBC-EVID-08`), 30-minute half-life, mobile entity cap 512, decayed
+  multi-family corroboration; one family is never corroborated.
+- SBC C2 signals are fed from StyX, DNS-tunnel and Privacy `MALICIOUS_TELEMETRY` paths. This is
+  evidence fusion only; automatic quarantine still requires the MP-9 multi-family policy.
+- TitanActivity now exposes the Shizuku capability and an operator-initiated background-AppOps probe
+  (no auto permission request, no shell).
+- Core tests extended for GIEF and SBC (FULL/PARTIAL honesty, two-family corroboration, half-life
+  decay, entity cap).
+- Still open: `TitanWitnessCoordinator`/checkpoint factory, S09/S12, MP-8 and MP-9.
+
+## 0.32.2 — Phase 2 Checkpoint: Shizuku/Titan Shell Bridge
+
+- Version: `0.32.2` / version code `73`.
+- Ported the Shizuku AIDL contract (`ITitanShizukuBridge`, `moe.shizuku.server.*`) and
+  `BinderContainer` into the mobile tree; AIDL build is enabled.
+- Added `TitanShizukuProvider` guarded by
+  `android.permission.INTERACT_ACROSS_USERS_FULL`, `exported=true`, `multiprocess=false`.
+- Added `TitanShizukuClient` with binder discovery, `DeathRecipient` fail-closed state clearing,
+  bounded permission request, UserService attachment, capability levels
+  (`full`/`partial`/`unavailable`) and no arbitrary shell.
+- Added `TitanShizukuUserService`: caller-UID verification, fixed argv allowlist
+  (`dumpsys` known services, `cmd appops`, `pm list packages [-f]`, bounded `logcat`), hard timeout
+  and 256 KiB output cap. No `sh`, `su`, metacharacters or arbitrary command string.
+- Added `TitanShell` wrapper exposing `Capability.Level = "partial"` when the privileged bridge is
+  unavailable; no root fallback.
+- Security audit now requires the AIDL provider permission boundary and allowlist invariants.
+- Still open: MP-6 UI exposure for background AppOps, and the rest of Phase 2 (MP-7..MP-9).
+
+## 0.32.1 — Phase 2 Checkpoint: Titan Device-Owner Policy Expansion
+
+- Version: `0.32.1` / version code `72`.
+- **MP-5 policy surface:** `TitanPolicyManager` now exposes API-gated, Device-Owner-only methods for:
+  network logging enable/retrieve, security logging enable/retrieve/pre-reboot retrieve,
+  permitted accessibility services, USB data signalling (API 31+), cellular-2G restriction
+  (API 34+), pinned Private DNS host (API 29+), sensor permission grant states, camera disable,
+  screen-capture disable, MTE policy (API 34+) and Common Criteria mode (API 30+).
+- Every new method is fail-safe without Device Owner (`DEVICE_OWNER_REQUIRED`) and returns
+  API-level codes rather than silently degrading. Retrieve calls return bounded counts only, never
+  raw platform log payloads.
+- `TitanSnapshot` now reports network/security logging, Common Criteria and MTE state.
+- Static TITAN audit expanded to require the new methods and API guards.
+- Phase 2 still open: MP-5 UI/operator wiring, MP-6 Shizuku/TV bridge, MP-7 parity/witness,
+  MP-8 scanner v2 and MP-9 multi-family auto-quarantine.
+
+## 0.32.0 — Phase 1 Complete: Consumer Non-Root Baseline
+
+- Version: `0.32.0` / version code `71`.
+- **MP-0 test foundation:** `:app:testReleaseUnitTest` now runs **45 JVM tests** with no Robolectric or
+  heavy SDKs. New Android-context fakes/pure cores cover `RuntimeState` (in-memory SharedPreferences),
+  `PackageEgressProtocol` (fixed 48-byte request/response), `PermitBroker`
+  (`vgt-gedefense-permit-v1`, TTL/binary-change/non-suppressible rules) and
+  `StorageFilePolicy` (magic/extension/archive selection). Existing suites cover
+  `FullFlowAnalytics`, `EvidenceWriteFailureClassifier`, notification pulse, install-guard policy,
+  StyX and DNS tunneling. `docs/security/THREAT-MODEL.md` is the 0.32 baseline.
+- **MP-1 UI self-protection:** all 21 activities have `FLAG_SECURE` and API-31+
+  `setHideOverlayWindows`; static audit gate enforces it.
+- **MP-2 TLS/QUIC deep telemetry:** bounded 128-entry ClientHello ring per app, JA4/JA3/ALPN/ECH in
+  diagnostics/XDR, DNS_WIRE vs TLS_SNI separation, GREASE filtering, JA4 BSD-3 attribution,
+  rate-capped ICMP Port Unreachable for blocked UDP, native helper rebuilt for both ABIs.
+- **MP-3:** 5-minute Always-On behavior checkpoints, StyX Welford beacon + idle-PCR, HTTP/3
+  short-header flow safety.
+- **MP-4:** five-signal observe-only DNS tunneling XDR, MALICIOUS_TELEMETRY → XDR `SBC-C2-05` →
+  Behavior/InstallGuard bridge, privacy-feed compiler license corridors with 8192 headroom.
+- **Known limits:** real-device runtime remains `NOT_TESTED`; `TelemetryLearningPolicy` helpers
+  `promote`/`isQueryRateShift`/`evidenceRiskPoints` are not yet exercised in every path;
+  `BehaviorEngine`/`InstallGuard` Android-context classes are covered by their extracted policy cores,
+  not by full instrumentation.
+
+## 0.31.8 — MP-4: DNS Tunnelling, MALICIOUS_TELEMETRY Bridge & Feed License Gate
+
+- Version: `0.31.8` / version code `70`.
+- **DNS wire qtype:** `netstack` now emits `D\t<flow>\t<qtype>\t<name>`; the Android reader accepts
+  both the legacy 3-field and new 4-field form. `parseDNSQuery` returns QTYPE byte-exactly; DNS
+  privacy/enforcement paths stay unchanged.
+- **DnsTunnelDetector:** five-signal, 5-minute passive detector:
+  - Shannon entropy > 3.5 over >= 4 distinct subdomains / >= 32 bytes,
+  - Zipf distinct/expected >= 3.0 (`n / ln(1+n)` estimator),
+  - any FQDN > 50 chars,
+  - TXT/NULL share > 10% at >= 20 queries,
+  - > 100 distinct subdomains/hour.
+  Findings require **>= 3 simultaneous signals**, dedupe per domain for 1 hour, and emit
+  `XDR.DNS_TUNNEL` as HIGH-severity evidence only. Bounds: 2048 domains, 512 observations/domain,
+  128 hourly subdomains.
+- **MALICIOUS_TELEMETRY 3-way bridge:** a Privacy-Shield `MALICIOUS_TELEMETRY` block now emits the
+  XDR event with forensic fact `sbc_family=SBC-C2-05`; only after successful emission does it feed
+  `BehaviorEngine` (`BehaviorAnomalyType.MALICIOUS_TELEMETRY`) and `InstallGuard`
+  (fast-release hold for the next update). No automatic quarantine from a single signal.
+- **E-MOB-1 feed compiler:** core/feed license corridors are now explicit
+  (`MIT/Apache-2.0/MPL-2.0/REFERENCE` vs declared GPL/LGPL feeds), `BSL`/`BUSL`/`PolyForm`/`CC-BY-NC`
+  and unknown licenses are rejected, and `--core-only` enforces the built-in corridor. The compiler
+  self-test runs in `security-audit.sh`; bundled asset remains 626 compiled rules with 8192-parser
+  headroom and provenance notices.
+- App suite now 35 tests (including `RuntimeStateTest` with an in-memory SharedPreferences fake and
+  `testOptions.unitTests.isReturnDefaultValues`); Go DNS qtype/QUIC tests pass; native helper rebuilt
+  with the qtype wire change and 16 KiB alignment.
+- MP-4 is complete. MP-0 test coverage for the remaining Android-context classes and the final
+  `0.32.0` release stamp are still open.
+
+## 0.31.7 — MP-3: Always-On Behavior, StyX Beacon & HTTP/3 Short-Header Safety
+
+- Version: `0.31.7` / version code `69`.
+- **Always-On checkpoint:** `GeDefenseVpnService` schedules a 5-minute behavior checkpoint with an
+  atomic scheduled guard and session generation. `BehaviorEngine.commitPeriodicCheckpoint()` has a
+  4-minute floor, evaluates live anomalies, and records bounded baseline observations so profiles can
+  reach `observations >= 5` without waiting for a VPN stop.
+- **StyX detector:** new pure `StyxBeaconDetector`:
+  - Welford CV over bounded flow-open intervals, `>= 6` samples, CV `< 0.15`, 15 s–30 min mean.
+  - Idle PCR only while `PowerManager.isInteractive == false`: total delta >= 512 KiB, TX >= 256 KiB,
+    `tx > 4 * rx`, PCR permille > 600.
+  - 30-minute per-app/rule cooldown; XDR `STYX.BEACON.PERIODIC` / `STYX.EXFIL.ASYMMETRY` findings
+    are zero-authority evidence.
+- `FullFlowAnalytics` exposes a bounded 128-entry `flowOpenTimes` ring per app for the periodicity
+  sensor.
+- **HTTP/3 short-header safety:** a QUIC short-header datagram (`payload[0] & 0x80 == 0`) on UDP/443
+  with no existing flow is dropped before `flowLimit.acquire()`. It can never consume a new-flow slot
+  or fan out into a new upstream socket; associated short headers and QUIC Initials still forward.
+- New tests: `StyxBeaconDetectorTest` (periodicity, irregular intervals, display-off PCR, cooldown)
+  and Go `quic_short_header_test.go`; app suite now 30 tests. Native helper rebuilt; 16 KiB PASS.
+- MP-3 complete. MP-4 (DNS tunneling, MALICIOUS_TELEMETRY bridge, privacy-feed compiler) remains
+  before `0.32.0`.
+
+## 0.31.6 — MP-2 Complete: Rate-Capped QUIC/UDP Refusal
+
+- Version: `0.31.6` / version code `68`.
+- **QUIC/UDP block ergonomics:** blocked UDP flows now receive a standards-shaped ICMP Destination
+  Unreachable / Port Unreachable (ICMPv4 type 3 code 3, ICMPv6 type 1 code 4) instead of a silent
+  blackhole. The refusal quotes only the original IP and UDP headers, never the application payload.
+- **Bounded refusal authority:** one refusal per flow per second, maximum 1024 tracked flows, expired
+  entries reclaimed. A hostile destination cannot turn the path into an amplification or memory
+  exhaustion primitive.
+- Integrated in direct-mode UDP privacy/policy/quarantine blocks, WireGuard egress policy/privacy
+  blocks, and QUIC SNI privacy blocks.
+- New `port_unreachable_test.go` covers IPv4/IPv6 packet shape, reversed addresses, quoted UDP
+  ports, ICMP type/code, per-flow throttling, flow isolation, empty-payload rejection and TCP
+  exclusion.
+- Native helper rebuilt for `arm64-v8a` and `x86_64`; 16-KiB `PT_LOAD` alignment PASS.
+- **MP-2 is complete.** MP-3 (behavior always-on, Styx beacon, HTTP/3 short-header safety) and MP-4
+  remain open before `0.32.0`.
+
+## 0.31.5 — Phase-1 Checkpoint: TLS/QUIC ClientHello Telemetry
+
+- Version: `0.31.5` / version code `67`.
+- **MP-2 clientHello ring:** `FullFlowAnalytics` now stores the last 128 distinct ClientHello
+  observations per app: transport (`tls`/`quic`), ALPN, JA4, JA3 and ECH. Identical observations
+  are de-duplicated and moved to the ring tail; SNI still feeds the existing domain counters.
+  `AppFlowTraffic.clientHellos` exposes the bounded ring to the UI/diagnostics.
+- **Diagnostics:** `DiagnosticBundle` exports `opened_flows`, the ClientHello observation count and
+  up to 24 bounded JA4/JA3/ALPN/ECH fingerprints (app, transport, ALPN, JA4, JA3, ECH).
+- **XDR:** ECH observations produce a zero-risk, 24-hour-deduplicated `XdrCategory.NETWORK` INFO
+  event. They never increase the XDR score or trigger a block by themselves.
+- **DNS_WIRE/TLS_SNI separation:** `netstack/telemetry.go` no longer emits a `D` DNS frame for a
+  TLS/QUIC SNI. The handshake is represented by the `H` frame only; a new `clientHelloLine()` helper
+  and `telemetry_test.go` regression test make the separation explicit.
+- **GREASE:** a synthetic Chrome-style `signature_algorithms` (extension 13) test verifies that
+  GREASE values do not leak into JA3/JA4. Existing cipher/extension/group GREASE filtering remains.
+- **Attribution:** `THIRD-PARTY-NOTICES.md` and `docs/security/DEPENDENCIES.md` document the
+  FoxIO JA4+ BSD-3-Clause attribution. No FoxIO runtime library is linked.
+- **Native helper:** rebuilt `arm64-v8a` and `x86_64` with the pinned toolchain; 16-KiB `PT_LOAD`
+  gate passed. QUIC block ergonomics and the remaining MP-2 QUIC refusal path are still open.
+
+## 0.31.4 — Phase-1 Checkpoint: UI Self-Protection & Threat-Model Baseline
+
+- Version: `0.31.4` / version code `66`.
+- **MP-1 UI self-protection:** central `VgtWindowInsets.secureWindow()` sets `FLAG_SECURE` and API-31+ `Window.setHideOverlayWindows(true)`. Rolled out to all 21 activities, including `TitanActivity`, Device-Owner provisioning/compliance and the WireGuard QR scanner. Added the normal `HIDE_OVERLAY_WINDOWS` permission. A new static security-audit gate verifies every manifest Activity has a guard and that `VgtWindowInsets` retains both controls.
+- **MP-0 threat model:** `docs/security/THREAT-MODEL.md` was rebuilt for the current 0.32 architecture: component/data-flow map, assets, adversaries, trust boundaries, failure behavior, controls, non-goals and residual risks (including evidence head deletion and encrypted-DNS observation).
+- **MP-0 test foundation:** `:app:testReleaseUnitTest` now runs real JUnit tests (24 total) for notification pulse policy, flow/session counters, privacy OBSERVE/BLOCK separation, install-guard policy and evidence write-failure classification, including typed-error cause-chain precedence over generic `IOException`.
+- **MP-0 classifier hardening:** `EvidenceWriteFailureClassifier` now prioritizes typed capacity/key-custody/crypto markers anywhere in the cause chain before falling back to generic IO/state classification.
+
+## 0.31.3 — Live Flow Telemetry, Notification Pulse & Privacy Observe Transparency
+
+- Version: `0.31.3` / version code `65`.
+- **Flow/session telemetry:** `FullFlowAnalyticsSnapshot` now carries `openedFlows` (all flows opened in the current session) alongside `activeFlows` (currently open). Short-lived HTTPS/QUIC flows can return `activeFlows` to zero without making the dashboard look like no traffic occurred.
+- **Live notification pulse:** `FullFlowTelemetryReader` reports active-flow changes on open/close; `GeDefenseVpnService` uses a shared `maybePulseNotification()` with a testable `NotificationPulsePolicy` (8 s throttle, immediate `0 <-> >0` and alert-state transitions) instead of block-only updates. Selective/lockdown deny paths pulse after their deduplicated block records.
+- **Foreground telemetry reconciliation:** `installFullFlow()` reapplies `setTelemetryDetailed(runtime.hasStateListeners())` after the native session is published, closing the start-race where a foreground listener appears while the helper is starting. The existing listener add/remove hook remains active.
+- **Dashboard/Activity:** Dashboard session metrics and `ThreatScreen` now distinguish active vs. opened session flows. New localized strings in `values`, `values-de`, `values-ru`, `values-zh-rCN`.
+- **Privacy OBSERVE/BLOCK transparency:** `FullFlowAnalytics` counts OBSERVE and BLOCK separately for privacy and encrypted-DNS/853 decisions. `PrivacyActivity` displays both counters and, for `CONSERVATIVE` with observed port-853 traffic, explains that only BALANCED/STRICT block it. OBSERVE never increments the blocked counter.
+- **Tests:** `:app:testReleaseUnitTest` now runs real JUnit tests (11 total: `NotificationPulsePolicyTest` 8, `FullFlowAnalyticsTest` 3) covering transitions/throttling and `openedFlows` vs `activeFlows` plus privacy counter separation.
+
+## 0.31.2 — Android SELinux-Safe Evidence Rollover Hotfix
+
+- Version: `0.31.2` / version code `64`.
+- **SELinux `untrusted_app` hardlink fix:** `EvidenceLedgerRollover` and `EvidenceRecoveryArchive` no longer call `Files.createLink`. Android `neverallow untrusted_app file_type:file link` made every 16 MiB rollover fail with `AccessDeniedException` -> `evidence_io_failure`. Both paths now copy the source into a hidden same-directory staging file, `fsync` it, compare source/staging SHA-256 byte-for-byte, and publish through `DurableAtomicFiles.replace` before the active ledger is touched.
+- **Crash-safe rollback handling:** A published archive is removed only when the atomic active-segment replacement was not yet attempted; staging files are always cleaned in `finally`. The active `events.v3.log` remains authoritative until the final atomic replacement.
+- **New static hardlink gate:** `durable-persistence-audit.py` now rejects `Files.createLink`, `Os.link`, `linkat(`, or native `link(` in all `:app`/`:core` Kotlin/Java/C/C++ source, including tests, so SELinux-incompatible persistence cannot re-enter a release.
+- **Tests:** Rollover and recovery tests now assert that the archive is an independent file (not a hardlink) and that no staging artifacts remain. Existing rollover, archive-anchor, tamper-refusal, recovery, retention, rekey and anchored-legacy tests remain green.
+- **Verification intent:** `:core:coreCheck`, Go tests, Python audits, `:app:lintRelease`, `:app:assembleRelease`, `security-audit.sh` and `release-readiness.sh` are the Phase-0 gates; the generated APK is `VGT_GeDefense_Mobile_0.31.2_VC64.apk`.
+
+## 0.31.1 — Verified Evidence Ledger Rollover & Recovery Deadlock Fix
+
+- Version: `0.31.1` / version code `63`.
+- **Automatic signed Evidence rollover (`EvidenceLedger`, `EvidenceLedgerRollover`, `EvidenceLedgerCodec`):** A full 16 MiB active segment is now archived only after a complete successful verification. The archive is published as `events.v3.<timestamp>-<rand>.log` with a hash-bound `.manifest` via a same-inode hard link (no second full-size copy), fsynced and atomically anchored. The new active segment starts at sequence `0` with an HMAC-authenticated `4H|rollover` header that binds the predecessor segment's archive SHA-256, manifest SHA-256 and last chain hash. A missing or forged header therefore fails chain verification instead of silently resetting the ledger.
+- **Bounded retention and typed capacity error:** Up to four complete rotated segments are retained; older complete archive/manifest pairs are pruned only after the new anchored segment is published. `EvidenceLedgerFullException` (`evidence_ledger_full`) is now distinct from real IO/storage failures (`evidence_io_failure`) and is classified before the generic `IOException` branch. Capacity reporting includes the maximum append margin, so the recovery action appears before a rollover failure can strand the UI.
+- **Fail-closed corruption handling and recovery:** A tampered or unverifiable full ledger is never rotated. `recover()` now also accepts a healthy ledger that is blocked at the byte ceiling, hard-links the archive into a direct child recovery directory, binds the recovery archive and manifest into the fresh header, and publishes a recovery-anchored segment. The recovery action is reachable from `AnalysisHubScreen`. `rotateAuthenticationKey()` preserves anchored headers, including header-only recovery segments.
+- **Deadlock removal in runtime state (`AppRuntime`, `MainActivity`, `RuntimeState`):** Bootstrap reuses the verification already performed by `AndroidEvidence` and clears a stale `DEGRADED_EVIDENCE` marker only when Evidence verification is healthy, the durable write-health latch is positive, and the VPN is idle. A CAS transition prevents `STARTING`/`RECOVERING` from being clobbered by an `OFF` write. Every append failure latches write health false; only a successful append or explicit recovery can clear it. The degraded state is durably committed before the VPN service stops.
+- **Transport-state protection:** A manual Evidence verify no longer rewrites an active `RECOVERING`/`STARTING` VPN status to `GUARDED`; only a real unhealthy result triggers the fail-closed stop.
+- **Torn-write and legacy correctness:** The ledger requires a trailing record terminator, truncates a failed append back to the durable length, and recovers the verified prefix of an oversized-but-bounded segment. Fixed the v2/v3 ambiguity where a legacy record with sequence `3` was mistaken for a v3 record; anchored legacy segments now migrate to v3 instead of self-bricking on the next append.
+- **Tests:** Added core coverage for capacity rollover, chain anchoring/tamper rejection, refusal to rotate a tampered full ledger, recovery at capacity and archive binding, key rotation of anchored/header-only segments, anchored legacy migration, torn tails, and bounded archive retention. `:core:coreCheck` passes on the Windows verification host; the test harness avoids writing into a live memory-mapped ASN index and uses the explicit Windows no-directory-fsync fallback.
+
 ## 0.31.0 — Curated 626-rule Telemetry Shield, Malicious Telemetry & Anti-Retry-Storm Protection
 
 - Version: `0.31.0` / version code `62`.

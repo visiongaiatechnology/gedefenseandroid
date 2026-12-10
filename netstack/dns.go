@@ -8,23 +8,30 @@ import (
 // parseDNSQueryName extracts only a conventional uncompressed question name. It is deliberately
 // conservative: malformed/compressed/non-ASCII query names produce no telemetry and never affect forwarding.
 func parseDNSQueryName(payload []byte) string {
+	name, _ := parseDNSQuery(payload)
+	return name
+}
+
+// parseDNSQuery extracts the conventional uncompressed question name and QTYPE. QTYPE is needed by
+// the multi-signal DNS tunnel detector; malformed/compressed/non-ASCII names produce no telemetry.
+func parseDNSQuery(payload []byte) (string, uint16) {
 	if len(payload) < 17 || len(payload) > maxDNSObservationBytes {
-		return ""
+		return "", 0
 	}
 	flags := binary.BigEndian.Uint16(payload[2:4])
 	if flags&0x8000 != 0 { // response
-		return ""
+		return "", 0
 	}
 	qd := binary.BigEndian.Uint16(payload[4:6])
 	if qd == 0 || qd > 8 {
-		return ""
+		return "", 0
 	}
 	off := 12
 	labels := make([]string, 0, 8)
 	total := 0
 	for len(labels) < 64 {
 		if off >= len(payload) {
-			return ""
+			return "", 0
 		}
 		n := int(payload[off])
 		off++
@@ -32,29 +39,30 @@ func parseDNSQueryName(payload []byte) string {
 			break
 		}
 		if n > 63 || n&0xc0 != 0 || off+n > len(payload) {
-			return ""
+			return "", 0
 		}
 		labelBytes := payload[off : off+n]
 		off += n
 		for _, b := range labelBytes {
 			if !((b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '_') {
-				return ""
+				return "", 0
 			}
 		}
 		label := strings.ToLower(string(labelBytes))
 		if label == "" {
-			return ""
+			return "", 0
 		}
 		labels = append(labels, label)
 		total += n
 		if total+len(labels)-1 > 253 {
-			return ""
+			return "", 0
 		}
 	}
 	if len(labels) == 0 || off+4 > len(payload) {
-		return ""
+		return "", 0
 	}
-	return strings.Join(labels, ".")
+	qtype := binary.BigEndian.Uint16(payload[off : off+2])
+	return strings.Join(labels, "."), qtype
 }
 
 // buildDNSBlockedResponse creates a minimal NXDOMAIN response for a conventional single-question
@@ -125,9 +133,9 @@ func withDNSNegativeCacheSOA(response []byte, ttlSeconds uint32) []byte {
 	binary.BigEndian.PutUint16(out[8:10], 1) // NSCOUNT = 1
 
 	off := len(response)
-	binary.BigEndian.PutUint16(out[off:off+2], 0xc00c)     // Name pointer to question QNAME at offset 12
-	binary.BigEndian.PutUint16(out[off+2:off+4], 6)        // TYPE = SOA
-	binary.BigEndian.PutUint16(out[off+4:off+6], 1)        // CLASS = IN
+	binary.BigEndian.PutUint16(out[off:off+2], 0xc00c) // Name pointer to question QNAME at offset 12
+	binary.BigEndian.PutUint16(out[off+2:off+4], 6)    // TYPE = SOA
+	binary.BigEndian.PutUint16(out[off+4:off+6], 1)    // CLASS = IN
 	binary.BigEndian.PutUint32(out[off+6:off+10], ttlSeconds)
 	binary.BigEndian.PutUint16(out[off+10:off+12], uint16(rdataLen))
 	off += 12
@@ -137,10 +145,10 @@ func withDNSNegativeCacheSOA(response []byte, ttlSeconds uint32) []byte {
 	copy(out[off:], negativeCacheRName)
 	off += len(negativeCacheRName)
 
-	binary.BigEndian.PutUint32(out[off:off+4], 1)           // Serial
-	binary.BigEndian.PutUint32(out[off+4:off+8], 3600)      // Refresh
-	binary.BigEndian.PutUint32(out[off+8:off+12], 600)      // Retry
-	binary.BigEndian.PutUint32(out[off+12:off+16], 86400)   // Expire
+	binary.BigEndian.PutUint32(out[off:off+4], 1)              // Serial
+	binary.BigEndian.PutUint32(out[off+4:off+8], 3600)         // Refresh
+	binary.BigEndian.PutUint32(out[off+8:off+12], 600)         // Retry
+	binary.BigEndian.PutUint32(out[off+12:off+16], 86400)      // Expire
 	binary.BigEndian.PutUint32(out[off+16:off+20], ttlSeconds) // Minimum negative-cache TTL
 	return out
 }

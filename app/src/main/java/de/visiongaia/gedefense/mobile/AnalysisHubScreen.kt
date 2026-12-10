@@ -27,6 +27,7 @@ class AnalysisHubScreen(
     private val evidenceBadge: TextView
     private val evidenceSummary: TextView
     private val verifyButton: TextView
+    private val recoverButton: TextView
     private var verifying = false
     private var lastFindingKey = ""
     private var lastIncidentKey = ""
@@ -86,6 +87,11 @@ class AnalysisHubScreen(
         evidenceBadge = GeDefenseUi.pill(activity, activity.getString(R.string.ui_waiting), GeDefenseUi.gold)
         evidenceSummary = GeDefenseUi.textView(activity, "", 10.5f, GeDefenseUi.textMuted)
         verifyButton = GeDefenseUi.actionButton(activity, activity.getString(R.string.verify_evidence)) { actions.verifyEvidence() }
+        recoverButton = GeDefenseUi.actionButton(
+            activity,
+            activity.getString(R.string.recover_evidence),
+            destructive = true,
+        ) { actions.recoverEvidence() }
         rootLayout.addView(evidenceCard())
 
         view = scroll
@@ -100,6 +106,8 @@ class AnalysisHubScreen(
         verifyButton.isEnabled = !value
         verifyButton.alpha = if (value) 0.55f else 1f
         verifyButton.text = activity.getString(if (value) R.string.verifying else R.string.verify_evidence)
+        recoverButton.isEnabled = !value
+        recoverButton.alpha = if (value) 0.55f else 1f
     }
 
     fun update(snapshot: UiSnapshot) {
@@ -119,6 +127,8 @@ class AnalysisHubScreen(
             xdrStoreStateLabel(snapshot.xdr),
         )
         evidenceSummary.setTextColor(if (evidenceHealthy) GeDefenseUi.textMuted else GeDefenseUi.red)
+        recoverButton.visibility =
+            if (snapshot.evidenceOk && !snapshot.evidenceCapacityExhausted) View.GONE else View.VISIBLE
         if (verifying) setVerifying(true)
     }
 
@@ -335,6 +345,7 @@ class AnalysisHubScreen(
                 addView(evidenceBadge)
             })
             addView(verifyButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+            addView(recoverButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }, FrameLayout.LayoutParams(-1, -2))
     }
 

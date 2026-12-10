@@ -422,6 +422,7 @@ class MainActivity : Activity(), UiActions {
 
     private fun refresh() {
         if (!::dashboard.isInitialized) return
+        runtime.reconcileStaleEvidenceDegrade()
         val snapshot = snapshot()
         when (selectedScreen) {
             0 -> {
@@ -488,11 +489,13 @@ class MainActivity : Activity(), UiActions {
                 metrics.attributedApps
             },
             activeFlows = if (isFullFlow) fullFlow.activeFlows else metrics.activeFlows,
+            openedFlows = if (isFullFlow) fullFlow.openedFlows else 0L,
             lastBlockedAtMillis = metrics.lastBlockedAtMillis,
             evidenceOk = evidence.ok,
             evidenceRecords = evidence.records,
             evidenceReason = evidence.reason,
             evidenceInvalidLine = evidence.invalidLine,
+            evidenceCapacityExhausted = evidence.capacityExhausted,
             feeds = feeds,
             integrity = runtime.integritySnapshot.get(),
             appScan = runtime.appScanSnapshot.get(),
@@ -575,6 +578,11 @@ class MainActivity : Activity(), UiActions {
                 verifying = false
                 if (runtime.state.isVpnActive()) {
                     startService(Intent(this, GeDefenseVpnService::class.java).setAction(GeDefenseVpnService.ACTION_REEVALUATE))
+                } else if (runtime.evidenceHealth.ok) {
+                    // After a capacity/transient stop the VPN is already down. A successful
+                    // verification is the proof that clears the stale DEGRADED_EVIDENCE marker
+                    // without routing through a non-running service.
+                    runtime.reconcileStaleEvidenceDegrade()
                 }
                 refresh()
             }
@@ -640,7 +648,8 @@ class MainActivity : Activity(), UiActions {
     }
 
     private fun showRecoveryDialog() {
-        if (runtime.evidenceHealth.ok) return
+        val health = runtime.evidenceHealth
+        if (health.ok && !health.capacityExhausted) return
         val input = EditText(this).apply {
             hint = getString(R.string.recovery_reason_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -692,7 +701,9 @@ class MainActivity : Activity(), UiActions {
                         runtime.recordEvidenceFailure("recovery_signature_event", error)
                     }
                 }
+                runtime.noteEvidenceWriteSuccess()
                 runtime.refreshEvidenceHealth()
+                runtime.reconcileStaleEvidenceDegrade()
                 true
             } catch (error: Throwable) {
                 RuntimeFailureLog.nonCritical("evidence-recovery", error)

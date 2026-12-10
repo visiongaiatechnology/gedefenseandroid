@@ -75,19 +75,18 @@ func (t *telemetry) quarantineBlocked(p parsedPacket) {
 	t.emitCritical(fmt.Sprintf("Q\t%d\t%d\t%s\t%d\t%s\t%d\t%d\n", p.Protocol, p.Version, p.Src, p.SrcPort, p.Dst, p.DstPort, p.TotalLen))
 }
 
-func (t *telemetry) dnsQuery(flowID uint64, name string) {
+func (t *telemetry) dnsQuery(flowID uint64, name string, qtype uint16) {
 	if flowID == 0 || len(name) == 0 || len(name) > 253 {
 		return
 	}
-	t.emit(fmt.Sprintf("D\t%d\t%s\n", flowID, name))
+	t.emit(fmt.Sprintf("D\t%d\t%d\t%s\n", flowID, qtype, name))
 }
 
-func (t *telemetry) clientHello(flowID uint64, meta clientHelloMetadata) {
+// clientHelloLine separates TLS/QUIC handshake telemetry from DNS_WIRE. The SNI belongs to the
+// handshake frame (TLS_SNI); emitting an additional D frame here would double-count the domain.
+func clientHelloLine(flowID uint64, meta clientHelloMetadata) (string, bool) {
 	if flowID == 0 || (len(meta.SNI) == 0 && len(meta.JA4) == 0) {
-		return
-	}
-	if len(meta.SNI) > 0 && len(meta.SNI) <= 253 {
-		t.dnsQuery(flowID, meta.SNI)
+		return "", false
 	}
 	sni := meta.SNI
 	if sni == "" {
@@ -101,7 +100,15 @@ func (t *telemetry) clientHello(flowID uint64, meta clientHelloMetadata) {
 	if meta.ECH {
 		ech = 1
 	}
-	t.emit(fmt.Sprintf("H\t%d\t%s\t%s\t%s\t%s\t%s\t%d\n", flowID, meta.Transport, sni, alpn, meta.JA4, meta.JA3Hash, ech))
+	return fmt.Sprintf("H\t%d\t%s\t%s\t%s\t%s\t%s\t%d\n", flowID, meta.Transport, sni, alpn, meta.JA4, meta.JA3Hash, ech), true
+}
+
+func (t *telemetry) clientHello(flowID uint64, meta clientHelloMetadata) {
+	line, ok := clientHelloLine(flowID, meta)
+	if !ok {
+		return
+	}
+	t.emit(line)
 }
 
 func (t *telemetry) privacy(p parsedPacket, domain string, decision privacyDecision) {

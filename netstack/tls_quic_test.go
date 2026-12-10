@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func buildSyntheticTLSClientHello(sni, alpn string, includeECH bool) []byte {
+func buildSyntheticTLSClientHello(sni, alpn string, includeECH bool, signatureAlgorithms ...[]uint16) []byte {
 	var exts bytes.Buffer
 
 	// GREASE extension 0x1a1a
@@ -53,6 +53,20 @@ func buildSyntheticTLSClientHello(sni, alpn string, includeECH bool) []byte {
 	binary.Write(&exts, binary.BigEndian, tlsExtECPointFormats)
 	binary.Write(&exts, binary.BigEndian, uint16(2))
 	exts.Write([]byte{0x01, 0x00})
+
+	// signature_algorithms (extension 13). Values, including GREASE entries, must not leak into
+	// JA3/JA4; only the extension type participates in the fingerprint.
+	if len(signatureAlgorithms) > 0 {
+		algs := signatureAlgorithms[0]
+		var sigBuf bytes.Buffer
+		binary.Write(&sigBuf, binary.BigEndian, uint16(len(algs)*2))
+		for _, alg := range algs {
+			binary.Write(&sigBuf, binary.BigEndian, alg)
+		}
+		binary.Write(&exts, binary.BigEndian, uint16(0x000d))
+		binary.Write(&exts, binary.BigEndian, uint16(sigBuf.Len()))
+		exts.Write(sigBuf.Bytes())
+	}
 
 	if includeECH {
 		binary.Write(&exts, binary.BigEndian, tlsExtECH)
@@ -198,6 +212,29 @@ func TestParseTLSClientHelloExtractsSNIALPNAndJA4(t *testing.T) {
 	}
 	if !strings.HasPrefix(meta.JA4, "t13d0206h2_") {
 		t.Fatalf("unexpected JA4 prefix: %q", meta.JA4)
+	}
+}
+
+func TestSignatureAlgorithmsGreaseDoesNotAlterFingerprint(t *testing.T) {
+	plain := wrapTLSRecord(buildSyntheticTLSClientHello(
+		"chrome.example.test", "h2", false,
+		[]uint16{0x0804, 0x0403, 0x0805},
+	))
+	greased := wrapTLSRecord(buildSyntheticTLSClientHello(
+		"chrome.example.test", "h2", false,
+		[]uint16{0x0a0a, 0x0804, 0x0403, 0x0805, 0x1a1a},
+	))
+	base, ok := parseTLSClientHello(plain)
+	if !ok {
+		t.Fatal("expected plain ClientHello to parse")
+	}
+	noisy, ok := parseTLSClientHello(greased)
+	if !ok {
+		t.Fatal("expected GREASE ClientHello to parse")
+	}
+	if base.JA4 != noisy.JA4 || base.JA3Hash != noisy.JA3Hash {
+		t.Fatalf("signature_algorithms GREASE leaked into fingerprints: %q/%q vs %q/%q",
+			base.JA4, base.JA3Hash, noisy.JA4, noisy.JA3Hash)
 	}
 }
 

@@ -18,8 +18,21 @@ import kotlin.math.max
 object VgtWindowInsets {
     data class SafeArea(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
+    /**
+     * UI self-protection for every security-relevant screen. FLAG_SECURE keeps screen captures and
+     * recents previews out of the system pipeline; API 31+ additionally hides non-system overlays
+     * while the activity is visible.
+     */
+    fun secureWindow(window: Window) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.setHideOverlayWindows(true)
+        }
+    }
+
     @Suppress("DEPRECATION")
     fun configureSystemBars(window: Window) {
+        secureWindow(window)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         window.decorView.systemUiVisibility =

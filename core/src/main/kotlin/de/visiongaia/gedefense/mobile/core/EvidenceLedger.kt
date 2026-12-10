@@ -1,98 +1,19 @@
 package de.visiongaia.gedefense.mobile.core
 
-import java.io.BufferedInputStream
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.charset.StandardCharsets
+import java.io.RandomAccessFile
 import java.nio.file.Files
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.time.Instant
-import java.util.Base64
-import javax.crypto.Mac
 import javax.crypto.SecretKey
-
-data class EvidenceEvent(
-    val type: String,
-    val severity: String,
-    val subject: String,
-    val detail: String,
-    val atMillis: Long = System.currentTimeMillis(),
-)
-
-data class LedgerHealth(val ok: Boolean, val records: Long, val reason: String? = null, val invalidLine: Long? = null)
-data class RecoveryResult(val archive: File, val manifest: File, val sha256: String)
-data class RecoveryArchiveHealth(val ok: Boolean, val reason: String? = null)
-
-// STATUS: DIAMANT VGT SUPREME
-interface EvidenceStore {
-    fun open(): LedgerHealth
-    fun append(event: EvidenceEvent)
-    fun verify(): LedgerHealth
-    fun recover(archiveDir: File, reason: String): RecoveryResult
-    fun verifyRecoveryArchive(manifest: File): RecoveryArchiveHealth
-}
-
-class EvidenceStoreUnavailableException(val reasonCode: String) :
-    IOException("evidence store unavailable: $reasonCode")
-
-/**
- * Explicit fail-closed Evidence capability used when key custody cannot be established.
- *
- * It never creates files, accepts writes, or reports a healthy empty ledger. This keeps process
- * availability independent from Android Keystore availability without weakening the protection
- * readiness invariant.
- */
-class UnavailableEvidenceStore(reasonCode: String) : EvidenceStore {
-    private val reason = reasonCode.also {
-        require(FAILURE_CODE.matches(it)) { "invalid evidence failure code" }
-    }
-
-    override fun open(): LedgerHealth = unhealthy()
-
-    override fun append(event: EvidenceEvent): Nothing = throw EvidenceStoreUnavailableException(reason)
-
-    override fun verify(): LedgerHealth = unhealthy()
-
-    override fun recover(archiveDir: File, reason: String): Nothing =
-        throw IOException("evidence recovery unavailable while key custody is offline")
-
-    override fun verifyRecoveryArchive(manifest: File): RecoveryArchiveHealth =
-        RecoveryArchiveHealth(false, "evidence key custody unavailable")
-
-    private fun unhealthy(): LedgerHealth = LedgerHealth(ok = false, records = 0L, reason = reason)
-
-    companion object {
-        private val FAILURE_CODE = Regex("evidence_[a-z0-9_]{3,80}")
-    }
-}
-
-/**
- * Pluggable record confidentiality for EvidenceLedger.
- *
- * Implementations are responsible for authenticated encryption and must bind sequence/timestamp
- * to the protected payload. The core module deliberately knows nothing about AndroidKeyStore.
- */
-interface EvidencePayloadProtector {
-    @Throws(Exception::class)
-    fun protect(sequence: Long, atMillis: Long, plaintext: ByteArray): ByteArray
-
-    @Throws(Exception::class)
-    fun unprotect(sequence: Long, atMillis: Long, protectedPayload: ByteArray): ByteArray
-}
 
 /**
  * Bounded, append-only, HMAC-chained evidence ledger.
  *
  * Format v3 adds per-record authenticated encryption while retaining the independent HMAC chain.
- * Legacy v2 plaintext records are accepted only long enough to perform a verified, atomic
- * migration when a protector is configured. Mixed-format ledgers are rejected.
+ * A full, healthy segment is rotated into an authenticated archive before a new anchored segment is
+ * published. Unhealthy or corrupted segments are never rotated: they fail closed until an operator
+ * explicitly archives them through [recover].
  */
 class EvidenceLedger(
     private val file: File,
@@ -107,11 +28,34 @@ class EvidenceLedger(
         val lastHash: String,
         val length: Long,
         val format: Format,
+        val anchored: Boolean,
+        val headerSha256: String = EvidenceLedgerCodec.ZERO_HASH,
+        val headerAnchor: String = EvidenceLedgerCodec.ZERO_HASH,
     )
+
+    private data class TailLine(
+        val line: String,
+        val sequence: Long,
+        val previous: String,
+        val encrypted: Boolean,
+        val lineNo: Long,
+    )
+
+    /** Bounded FIFO of lines that already passed [verifyLine] in the same scan. */
+    private class TailCollector(private val limit: Int) {
+        private val lines = ArrayDeque<TailLine>(limit)
+
+        fun accept(line: TailLine) {
+            if (lines.size == limit) lines.removeFirst()
+            lines.addLast(line)
+        }
+
+        fun lines(): List<TailLine> = lines.toList()
+    }
 
     private val lock = Any()
     private var seq = 0L
-    private var prev = ZERO_HASH
+    private var prev = EvidenceLedgerCodec.ZERO_HASH
     private var expectedLength = 0L
     private var opened = false
 
@@ -121,7 +65,9 @@ class EvidenceLedger(
 
     override fun open(): LedgerHealth = synchronized(lock) {
         var verified = verifyState()
-        if (verified.health.ok && verified.format == Format.LEGACY_V2 && protector != null && verified.health.records > 0L) {
+        if (verified.health.ok && verified.format == Format.LEGACY_V2 &&
+            protector != null && verified.health.records > 0L
+        ) {
             try {
                 migrateLegacyLedger()
                 verified = verifyState()
@@ -131,6 +77,16 @@ class EvidenceLedger(
             }
         }
         if (verified.health.ok) {
+            try {
+                ensureHead(verified)
+            } catch (_: Exception) {
+                opened = false
+                return@synchronized LedgerHealth(
+                    false,
+                    verified.health.records,
+                    "evidence rollover head write failed",
+                )
+            }
             seq = verified.health.records
             prev = verified.lastHash
             expectedLength = verified.length
@@ -142,67 +98,137 @@ class EvidenceLedger(
     }
 
     override fun append(event: EvidenceEvent) = synchronized(lock) {
-        validateEvent(event)
+        EvidenceLedgerCodec.validateEvent(event)
         if (!opened) {
             val health = open()
             check(health.ok) { "evidence ledger degraded: ${health.reason}" }
         }
-        val actualLength = if (file.exists()) file.length() else 0L
+        var actualLength = currentLength()
         check(actualLength == expectedLength) { "evidence ledger changed outside writer" }
-        if (actualLength >= maxBytes) throw IOException("evidence ledger size limit reached")
-
-        val next = seq + 1
-        val bytes = if (protector == null) {
-            encodeLegacyLine(next, event, prev)
+        if (actualLength > 0L && !EvidenceLedgerCodec.hasTrailingRecordSeparator(file)) {
+            throw IOException("evidence ledger record terminator missing")
+        }
+        var bytes = if (actualLength < maxBytes) {
+            encodeLine(seq + 1L, event, prev)
         } else {
-            encodeEncryptedLine(next, event, prev)
+            null
         }
-        if (actualLength + bytes.size > maxBytes) throw IOException("evidence ledger size limit reached")
+        if (bytes == null || actualLength + bytes.size > maxBytes) {
+            rolloverLocked(actualLength)
+            actualLength = currentLength()
+            check(actualLength == expectedLength) { "evidence ledger changed outside writer" }
+            bytes = encodeLine(seq + 1L, event, prev)
+        }
+        if (actualLength + bytes.size > maxBytes) {
+            throw EvidenceLedgerFullException("verified rollover segment cannot accommodate the next event")
+        }
         file.parentFile?.let { require(it.mkdirs() || it.isDirectory) }
-        FileOutputStream(file, true).use { output ->
-            output.write(bytes)
-            output.fd.sync()
+        try {
+            FileOutputStream(file, true).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+        } catch (error: Throwable) {
+            // A torn append must not leave an unterminated record that later verifies. Restore the
+            // exact durable length; if truncation itself fails, the next expectedLength check
+            // still fails closed.
+            try {
+                if (file.exists() && file.length() > actualLength) {
+                    RandomAccessFile(file, "rw").use { it.setLength(actualLength) }
+                }
+            } catch (_: Throwable) {
+                // Preserve the original write error; recovery remains explicit.
+            }
+            throw error
         }
-        val line = bytes.toString(StandardCharsets.UTF_8).trimEnd('\n')
-        val mac = line.substringAfterLast('|')
-        seq = next
-        prev = mac
+        val line = bytes.toString(Charsets.UTF_8).trimEnd('\n')
+        seq += 1L
+        prev = line.substringAfterLast('|')
         expectedLength = actualLength + bytes.size
+    }
+
+    /**
+     * Returns at most [limit] most recent events from a fully re-verified ledger snapshot.
+     *
+     * The bound applies to the returned rows only: the complete active segment is authenticated,
+     * decrypted and chain-checked through the same codec used by [verify], so a corrupted,
+     * truncated, re-ordered or partially written segment yields an empty list instead of a partial
+     * tail. The method is read-only and never opens, rolls over, migrates or mutates writer state.
+     *
+     * A local device that can write the app-private ledger and also holds the HMAC key can always
+     * forge a new self-consistent ledger; this method detects inconsistency, not a compromised
+     * key store.
+     */
+    fun tailEvents(limit: Int): List<EvidenceEvent> = synchronized(lock) {
+        if (limit <= 0) return emptyList()
+        val collector = TailCollector(minOf(limit, MAX_TAIL_EVENTS))
+        val verified = try {
+            verifyState(collector)
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        if (!verified.health.ok) return emptyList()
+        try {
+            collector.lines().map(::decodeVerifiedTailLine)
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     /**
      * Atomically re-authenticates an already verified ledger under a new HMAC key.
      *
      * Payload bytes (including encrypted v3 records) are preserved exactly; only the independent
-     * HMAC chain is rebuilt. The source ledger must verify under the current key before migration.
+     * HMAC chain is rebuilt. Archive manifests are hash-bound by the active header, so they remain
+     * valid across a key rotation without rewriting historical encrypted payloads.
      */
     fun rotateAuthenticationKey(newKey: SecretKey): LedgerHealth = synchronized(lock) {
         val verified = verifyState()
         if (!verified.health.ok) return@synchronized verified.health
-        if (!file.exists() || verified.health.records == 0L) return@synchronized verified.health
+        if (!file.exists() || (verified.health.records == 0L && !verified.anchored)) {
+            return@synchronized verified.health
+        }
 
-        val parent = file.parentFile ?: return@synchronized LedgerHealth(false, verified.health.records, "evidence parent missing")
+        val parent = file.parentFile
+            ?: return@synchronized LedgerHealth(false, verified.health.records, "evidence parent missing")
         if (!(parent.mkdirs() || parent.isDirectory)) {
             return@synchronized LedgerHealth(false, verified.health.records, "evidence parent unavailable")
         }
+        val previousHead = try {
+            EvidenceLedgerHead.read(file, key)
+        } catch (_: Exception) {
+            return@synchronized LedgerHealth(false, verified.health.records, "evidence rekey head invalid")
+        }
         val temp = Files.createTempFile(parent.toPath(), ".${file.name}.rekey-", ".tmp").toFile()
-        var previous = ZERO_HASH
+        var previous = EvidenceLedgerCodec.ZERO_HASH
         var records = 0L
+        var newHeaderLine: String? = null
         try {
             FileOutputStream(temp, false).use { output ->
-                boundedLines(file, MAX_LINE_BYTES) { line ->
+                EvidenceLedgerCodec.boundedLines(file, EvidenceLedgerCodec.MAX_LINE_BYTES) { line ->
                     val fields = line.split('|')
                     val body = when {
-                        fields.firstOrNull() == RECORD_VERSION_V3 && fields.size == 6 ->
+                        fields.firstOrNull() == EvidenceLedgerRollover.HEADER_MAGIC && fields.size == 9 ->
+                            fields.subList(0, 8).joinToString("|")
+                        fields.firstOrNull() == EvidenceLedgerCodec.RECORD_VERSION_V3 && fields.size == 6 ->
                             listOf(fields[0], fields[1], fields[2], fields[3], previous).joinToString("|")
                         fields.size == 8 ->
-                            listOf(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], previous).joinToString("|")
+                            listOf(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], previous)
+                                .joinToString("|")
                         else -> throw IOException("evidence rekey format mismatch")
                     }
-                    val nextMac = hmacWithKey(newKey, body)
-                    output.write("$body|$nextMac\n".toByteArray(StandardCharsets.UTF_8))
-                    previous = nextMac
-                    records++
+                    val nextMac = EvidenceLedgerCodec.hmac(newKey, body)
+                    val newLine = "$body|$nextMac"
+                    output.write("$newLine\n".toByteArray(Charsets.UTF_8))
+                    // The header MAC is not part of the event chain. Subsequent records chain from
+                    // the header's archived last-hash field, not from the header authentication tag.
+                    if (fields.firstOrNull() == EvidenceLedgerRollover.HEADER_MAGIC) {
+                        newHeaderLine = newLine
+                        previous = fields[6]
+                    } else {
+                        previous = nextMac
+                    }
+                    if (fields.firstOrNull() != EvidenceLedgerRollover.HEADER_MAGIC) records++
                     if (temp.length() > maxBytes) throw IOException("evidence rekey exceeds size limit")
                 }
                 output.fd.sync()
@@ -212,6 +238,27 @@ class EvidenceLedger(
                 return@synchronized LedgerHealth(false, records, "evidence rekey verification failed")
             }
             DurableAtomicFiles.replace(temp, file)
+            try {
+                val headerLine = newHeaderLine
+                if (headerLine != null) {
+                    val headerFields = headerLine.split('|')
+                    EvidenceLedgerHead.write(
+                        file,
+                        newKey,
+                        EvidenceLedgerHead.State(
+                            generation = previousHead?.generation ?: 1L,
+                            headerSha256 = EvidenceLedgerHead.headerSha256(headerLine),
+                            lastHash = headerFields[6],
+                            created = System.currentTimeMillis(),
+                        ),
+                    )
+                } else if (previousHead != null) {
+                    EvidenceLedgerHead.write(file, newKey, previousHead.copy(created = System.currentTimeMillis()))
+                }
+            } catch (_: Exception) {
+                opened = false
+                return@synchronized LedgerHealth(false, records, "evidence rekey head update failed")
+            }
             opened = false
             candidateHealth
         } catch (_: Exception) {
@@ -237,178 +284,340 @@ class EvidenceLedger(
     override fun recover(archiveDir: File, reason: String): RecoveryResult = synchronized(lock) {
         require(reason.trim().length in 8..512)
         val verified = verifyState()
-        require(!verified.health.ok) { "recovery refused: ledger is healthy" }
-        require(archiveDir.mkdirs() || archiveDir.isDirectory)
-        val suffix = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { byte -> "%02x".format(byte) }
-        val stem = "evidence-${System.currentTimeMillis()}-$suffix"
-        val archive = File(archiveDir, "$stem.log")
-        Files.copy(file.toPath(), archive.toPath())
-        FileOutputStream(archive, true).use { it.fd.sync() }
-        val hash = sha256(archive)
-        if (hash != sha256(file)) throw IOException("evidence archive verification failed")
-        val manifest = File(archiveDir, "$stem.manifest")
-        val payload = listOf(
-            "version=3",
-            "created=${Instant.now()}",
-            "archive=${archive.name}",
-            "sha256=$hash",
-            "size=${archive.length()}",
-            "reason_b64=${b64(reason.trim())}",
-            "invalid_line=${verified.health.invalidLine ?: 0}",
-        ).joinToString("\n", postfix = "\n")
-        val text = payload + "mac=${hmac(payload)}\n"
-        FileOutputStream(manifest).use { output ->
-            output.write(text.toByteArray(StandardCharsets.UTF_8))
-            output.fd.sync()
+        val capacityBlocked = verified.health.ok && verified.health.capacityExhausted
+        require(!verified.health.ok || capacityBlocked) {
+            "recovery refused: ledger is healthy and within capacity"
         }
-        if (!verifyRecoveryArchive(manifest).ok) throw IOException("recovery archive manifest verification failed")
-
         val parent = file.parentFile ?: throw IOException("evidence parent missing")
         require(parent.mkdirs() || parent.isDirectory)
-        val temp = Files.createTempFile(parent.toPath(), ".${file.name}.new-", ".tmp").toFile()
-        FileOutputStream(temp, false).use { it.fd.sync() }
-        val stagedFresh = EvidenceLedger(temp, key, maxBytes, protector).verify()
-        if (!stagedFresh.ok || stagedFresh.records != 0L) {
-            temp.delete()
-            throw IOException("fresh evidence candidate verification failed")
+        val parentCanonical = parent.canonicalFile
+        val archiveDirCanonical = archiveDir.canonicalFile
+        if (archiveDirCanonical.parentFile != parentCanonical ||
+            !archiveDirCanonical.name.matches(Regex("[A-Za-z0-9_-]{1,64}"))
+        ) {
+            throw IOException("recovery archive directory must be a direct child of the evidence directory")
         }
-        DurableAtomicFiles.replace(temp, file)
+        val recovery = EvidenceRecoveryArchive.create(
+            archiveDir = archiveDirCanonical,
+            source = file,
+            reason = reason,
+            invalidLine = verified.health.invalidLine ?: 0L,
+            key = key,
+            maxBytes = maxBytes,
+        )
+        val archiveRef = "${archiveDirCanonical.name}/${recovery.archive.name}"
+        val manifestSha256 = EvidenceLedgerCodec.sha256(recovery.manifest)
+        val header = EvidenceLedgerRollover.writeRecoveryHeader(
+            key = key,
+            lastHash = verified.lastHash,
+            records = verified.health.records,
+            archiveRef = archiveRef,
+            archiveSha256 = recovery.sha256,
+            manifestSha256 = manifestSha256,
+        )
+
+        val temp = Files.createTempFile(parent.toPath(), ".${file.name}.new-", ".tmp").toFile()
+        try {
+            FileOutputStream(temp, false).use { output ->
+                output.write(header)
+                output.fd.sync()
+            }
+            val stagedFresh = EvidenceLedger(temp, key, maxBytes, protector).verify()
+            if (!stagedFresh.ok || stagedFresh.records != 0L) {
+                throw IOException(
+                    "fresh evidence candidate verification failed: ${stagedFresh.reason ?: "records=${stagedFresh.records}"}",
+                )
+            }
+            val previousHead = try {
+                EvidenceLedgerHead.read(file, key)
+            } catch (_: Exception) {
+                null
+            }
+            val headerLine = String(header, Charsets.UTF_8).trimEnd('\n')
+            EvidenceLedgerHead.write(
+                file,
+                key,
+                EvidenceLedgerHead.State(
+                    generation = (previousHead?.generation ?: 0L) + 1L,
+                    headerSha256 = EvidenceLedgerHead.headerSha256(headerLine),
+                    lastHash = verified.lastHash,
+                    created = System.currentTimeMillis(),
+                ),
+            )
+            DurableAtomicFiles.replace(temp, file)
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
 
         val fresh = verifyState()
         if (!fresh.health.ok || fresh.health.records != 0L) {
             opened = false
             throw IOException("fresh evidence ledger verification failed")
         }
-        seq = 0
-        prev = ZERO_HASH
+        seq = 0L
+        prev = verified.lastHash
         expectedLength = fresh.length
         opened = true
-        RecoveryResult(archive, manifest, hash)
+        recovery
     }
 
-    override fun verifyRecoveryArchive(manifest: File): RecoveryArchiveHealth = synchronized(lock) {
-        if (!manifest.isFile || manifest.length() !in 1..MAX_RECOVERY_MANIFEST_BYTES) {
-            return@synchronized RecoveryArchiveHealth(false, "manifest missing or oversized")
+    override fun verifyRecoveryArchive(manifest: File): RecoveryArchiveHealth =
+        EvidenceRecoveryArchive.verify(manifest, maxBytes, key)
+
+    private fun rolloverLocked(actualLength: Long) {
+        val verified = verifyState()
+        if (!verified.health.ok || verified.length != actualLength || verified.health.records <= 0L) {
+            val detail = verified.health.reason ?: "ledger unhealthy"
+            throw IOException("evidence ledger rollover refused: $detail")
         }
-        val lines = try {
-            manifest.readLines(StandardCharsets.UTF_8)
-        } catch (_: IOException) {
-            return@synchronized RecoveryArchiveHealth(false, "manifest read failed")
-        }
-        if (lines.size != 8) return@synchronized RecoveryArchiveHealth(false, "manifest field count invalid")
-        val fields = LinkedHashMap<String, String>()
-        for (line in lines) {
-            val index = line.indexOf('=')
-            if (index <= 0) return@synchronized RecoveryArchiveHealth(false, "manifest field invalid")
-            val key = line.substring(0, index)
-            if (fields.put(key, line.substring(index + 1)) != null) {
-                return@synchronized RecoveryArchiveHealth(false, "manifest duplicate field")
-            }
-        }
-        if (fields.keys != linkedSetOf("version", "created", "archive", "sha256", "size", "reason_b64", "invalid_line", "mac")) {
-            return@synchronized RecoveryArchiveHealth(false, "manifest schema invalid")
-        }
-        if (fields["version"] !in setOf("2", "3")) return@synchronized RecoveryArchiveHealth(false, "manifest version invalid")
-        val name = fields["archive"] ?: return@synchronized RecoveryArchiveHealth(false, "archive name missing")
-        if (name.contains('/') || name.contains('\\') || name.startsWith('.')) return@synchronized RecoveryArchiveHealth(false, "archive name invalid")
-        val expectedHash = fields["sha256"] ?: return@synchronized RecoveryArchiveHealth(false, "archive hash missing")
-        if (!expectedHash.matches(HEX_64)) return@synchronized RecoveryArchiveHealth(false, "archive hash invalid")
-        val expectedSize = fields["size"]?.toLongOrNull() ?: return@synchronized RecoveryArchiveHealth(false, "archive size invalid")
-        if (expectedSize < 0 || expectedSize > maxBytes) return@synchronized RecoveryArchiveHealth(false, "archive size out of bounds")
-        val invalidLine = fields["invalid_line"]?.toLongOrNull() ?: return@synchronized RecoveryArchiveHealth(false, "invalid line invalid")
-        if (invalidLine < 0) return@synchronized RecoveryArchiveHealth(false, "invalid line out of bounds")
-        try {
-            Instant.parse(fields["created"])
+        val previousHead = EvidenceLedgerHead.read(file, key)
+        val rotation = EvidenceLedgerRollover.rotate(
+            file = file,
+            key = key,
+            maxBytes = maxBytes,
+            lastHash = verified.lastHash,
+            records = verified.health.records,
+        )
+        val headerLine = String(rotation.header, Charsets.UTF_8).trimEnd('\n')
+        EvidenceLedgerHead.write(
+            file,
+            key,
+            EvidenceLedgerHead.State(
+                generation = (previousHead?.generation ?: 0L) + 1L,
+                headerSha256 = EvidenceLedgerHead.headerSha256(headerLine),
+                lastHash = rotation.anchorLastHash,
+                created = System.currentTimeMillis(),
+            ),
+        )
+        seq = 0L
+        prev = rotation.anchorLastHash
+        expectedLength = file.length()
+        opened = true
+    }
+
+    private fun verifyState(tail: TailCollector? = null): VerifyState {
+        val parent = file.parentFile
+        val head = try {
+            EvidenceLedgerHead.read(file, key)
         } catch (_: Exception) {
-            return@synchronized RecoveryArchiveHealth(false, "created timestamp invalid")
+            return VerifyState(
+                LedgerHealth(false, 0L, "rollover head invalid"),
+                EvidenceLedgerCodec.ZERO_HASH,
+                if (file.exists()) file.length() else 0L,
+                Format.EMPTY,
+                false,
+            )
         }
-        try {
-            Base64.getUrlDecoder().decode(fields["reason_b64"])
-        } catch (_: IllegalArgumentException) {
-            return@synchronized RecoveryArchiveHealth(false, "reason encoding invalid")
+        if (!file.exists()) {
+            if (head != null) {
+                return VerifyState(
+                    LedgerHealth(false, 0L, "rollover head mismatch"),
+                    EvidenceLedgerCodec.ZERO_HASH,
+                    0L,
+                    Format.EMPTY,
+                    false,
+                )
+            }
+            if (parent != null && EvidenceLedgerRollover.hasCompletedArchives(parent)) {
+                return VerifyState(
+                    LedgerHealth(false, 0L, "rollover anchor missing", 0L),
+                    EvidenceLedgerCodec.ZERO_HASH,
+                    0L,
+                    Format.EMPTY,
+                    false,
+                )
+            }
+            return VerifyState(
+                LedgerHealth(true, 0L),
+                EvidenceLedgerCodec.ZERO_HASH,
+                0L,
+                Format.EMPTY,
+                false,
+            )
         }
-        val macValue = fields["mac"] ?: return@synchronized RecoveryArchiveHealth(false, "manifest MAC missing")
-        if (!macValue.matches(HEX_64)) return@synchronized RecoveryArchiveHealth(false, "manifest MAC invalid")
-        val payload = lines.take(7).joinToString("\n", postfix = "\n")
-        val actualMac = hmac(payload)
-        if (!MessageDigest.isEqual(actualMac.toByteArray(StandardCharsets.US_ASCII), macValue.toByteArray(StandardCharsets.US_ASCII))) {
-            return@synchronized RecoveryArchiveHealth(false, "manifest authentication failed")
-        }
-        val archive = File(manifest.parentFile, name)
-        if (!archive.isFile || archive.length() != expectedSize) return@synchronized RecoveryArchiveHealth(false, "archive file mismatch")
-        val actualHash = try {
-            sha256(archive)
-        } catch (_: IOException) {
-            return@synchronized RecoveryArchiveHealth(false, "archive read failed")
-        }
-        if (!MessageDigest.isEqual(actualHash.toByteArray(StandardCharsets.US_ASCII), expectedHash.toByteArray(StandardCharsets.US_ASCII))) {
-            return@synchronized RecoveryArchiveHealth(false, "archive hash mismatch")
-        }
-        RecoveryArchiveHealth(true)
-    }
-
-    private fun verifyState(): VerifyState {
-        if (!file.exists()) return VerifyState(LedgerHealth(true, 0), ZERO_HASH, 0, Format.EMPTY)
         val length = file.length()
-        if (length > maxBytes) return VerifyState(LedgerHealth(false, 0, "ledger exceeds size limit"), ZERO_HASH, length, Format.EMPTY)
+        if (length > maxBytes + EvidenceLedgerCodec.MAX_LINE_BYTES) {
+            return VerifyState(
+                LedgerHealth(false, 0L, "ledger exceeds size limit"),
+                EvidenceLedgerCodec.ZERO_HASH,
+                length,
+                Format.EMPTY,
+                false,
+            )
+        }
+        val oversized = length > maxBytes
+        val terminated = length == 0L || EvidenceLedgerCodec.hasTrailingRecordSeparator(file)
+        if (length == 0L && (head != null ||
+                (parent != null && EvidenceLedgerRollover.hasCompletedArchives(parent)))
+        ) {
+            return VerifyState(
+                LedgerHealth(false, 0L, "rollover head mismatch", 0L),
+                EvidenceLedgerCodec.ZERO_HASH,
+                0L,
+                Format.EMPTY,
+                false,
+            )
+        }
         var expectedSeq = 1L
-        var previous = ZERO_HASH
+        var previous = EvidenceLedgerCodec.ZERO_HASH
         var lineNo = 0L
         var detectedFormat = Format.EMPTY
+        var anchored = false
+        var headerSha256 = EvidenceLedgerCodec.ZERO_HASH
+        var headerAnchor = EvidenceLedgerCodec.ZERO_HASH
         try {
-            boundedLines(file, MAX_LINE_BYTES) { line ->
+            EvidenceLedgerCodec.boundedLines(file, EvidenceLedgerCodec.MAX_LINE_BYTES) { line ->
                 lineNo++
-                val parsed = verifyLine(line, expectedSeq, previous, lineNo)
-                if (detectedFormat == Format.EMPTY) detectedFormat = parsed.first
-                else if (detectedFormat != parsed.first) throw LedgerInvalid("mixed ledger formats", lineNo)
-                previous = parsed.second
-                expectedSeq++
+                if (lineNo == 1L && EvidenceLedgerRollover.isHeader(line)) {
+                    val anchor = if (parent == null) {
+                        null
+                    } else {
+                        EvidenceLedgerRollover.verifyHeader(line, parent, key, maxBytes)
+                    }
+                    previous = anchor ?: throw LedgerInvalid("rollover anchor invalid", 1L)
+                    headerAnchor = previous
+                    headerSha256 = EvidenceLedgerHead.headerSha256(line)
+                    anchored = true
+                } else {
+                    val parsed = verifyLine(line, expectedSeq, previous, lineNo)
+                    if (detectedFormat == Format.EMPTY) detectedFormat = parsed.first
+                    else if (detectedFormat != parsed.first) throw LedgerInvalid("mixed ledger formats", lineNo)
+                    tail?.accept(
+                        TailLine(
+                            line = line,
+                            sequence = expectedSeq,
+                            previous = previous,
+                            encrypted = parsed.first == Format.ENCRYPTED_V3,
+                            lineNo = lineNo,
+                        ),
+                    )
+                    previous = parsed.second
+                    expectedSeq++
+                }
             }
         } catch (error: LedgerInvalid) {
-            return VerifyState(LedgerHealth(false, expectedSeq - 1, error.message, error.line), previous, length, detectedFormat)
+            return VerifyState(
+                LedgerHealth(false, expectedSeq - 1L, error.message, error.line),
+                previous,
+                length,
+                detectedFormat,
+                anchored,
+            )
         } catch (_: LineTooLong) {
-            return VerifyState(LedgerHealth(false, expectedSeq - 1, "line exceeds limit", lineNo + 1), previous, length, detectedFormat)
+            return VerifyState(
+                LedgerHealth(false, expectedSeq - 1L, "line exceeds limit", lineNo + 1L),
+                previous,
+                length,
+                detectedFormat,
+                anchored,
+            )
         } catch (_: IOException) {
-            return VerifyState(LedgerHealth(false, expectedSeq - 1, "ledger read failed", lineNo + 1), previous, length, detectedFormat)
+            return VerifyState(
+                LedgerHealth(false, expectedSeq - 1L, "ledger read failed", lineNo + 1L),
+                previous,
+                length,
+                detectedFormat,
+                anchored,
+            )
         }
-        return VerifyState(LedgerHealth(true, expectedSeq - 1), previous, length, detectedFormat)
+        val capacityExhausted = length >= maxBytes ||
+            length + EvidenceLedgerCodec.MAX_LINE_BYTES > maxBytes
+        val headMatches = head == null ||
+            (anchored && headerSha256 == head.headerSha256 && headerAnchor == head.lastHash)
+        return when {
+            oversized -> VerifyState(
+                LedgerHealth(false, expectedSeq - 1L, "ledger exceeds size limit"),
+                previous,
+                length,
+                detectedFormat,
+                anchored,
+                headerSha256,
+                headerAnchor,
+            )
+            !terminated -> VerifyState(
+                LedgerHealth(false, expectedSeq - 1L, "ledger record terminator missing"),
+                previous,
+                length,
+                detectedFormat,
+                anchored,
+                headerSha256,
+                headerAnchor,
+            )
+            !headMatches -> VerifyState(
+                LedgerHealth(false, expectedSeq - 1L, "rollover head mismatch"),
+                previous,
+                length,
+                detectedFormat,
+                anchored,
+                headerSha256,
+                headerAnchor,
+            )
+            else -> VerifyState(
+                LedgerHealth(true, expectedSeq - 1L, capacityExhausted = capacityExhausted),
+                previous,
+                length,
+                detectedFormat,
+                anchored,
+                headerSha256,
+                headerAnchor,
+            )
+        }
+    }
+
+    private fun ensureHead(verified: VerifyState) {
+        if (!verified.anchored || verified.headerSha256 == EvidenceLedgerCodec.ZERO_HASH) return
+        if (EvidenceLedgerHead.read(file, key) != null) return
+        EvidenceLedgerHead.write(
+            file,
+            key,
+            EvidenceLedgerHead.State(
+                generation = 1L,
+                headerSha256 = verified.headerSha256,
+                lastHash = verified.headerAnchor,
+                created = System.currentTimeMillis(),
+            ),
+        )
     }
 
     private fun verifyLine(line: String, expectedSeq: Long, previous: String, lineNo: Long): Pair<Format, String> {
-        val fields = line.split('|')
-        return if (fields.firstOrNull() == RECORD_VERSION_V3) {
-            if (fields.size != 6) throw LedgerInvalid("invalid encrypted field count", lineNo)
-            val sequence = fields[1].toLongOrNull() ?: throw LedgerInvalid("invalid sequence", lineNo)
-            val atMillis = fields[2].toLongOrNull() ?: throw LedgerInvalid("invalid timestamp", lineNo)
-            if (sequence != expectedSeq || fields[4] != previous) throw LedgerInvalid("chain mismatch", lineNo)
-            val body = fields.subList(0, 5).joinToString("|")
-            val actualMac = hmac(body)
-            if (!constantEquals(actualMac, fields[5])) throw LedgerInvalid("authentication failed", lineNo)
-            val activeProtector = protector ?: throw LedgerInvalid("encrypted ledger protector unavailable", lineNo)
-            val protectedBytes = decodeB64(fields[3], lineNo)
-            val plaintext = try {
-                activeProtector.unprotect(sequence, atMillis, protectedBytes)
-            } catch (_: Exception) {
-                throw LedgerInvalid("evidence decryption failed", lineNo)
-            } finally {
-                protectedBytes.fill(0)
-            }
-            try {
-                val event = decodeEvent(plaintext, lineNo)
-                if (event.atMillis != atMillis) throw LedgerInvalid("evidence timestamp mismatch", lineNo)
-            } finally {
-                plaintext.fill(0)
-            }
-            Format.ENCRYPTED_V3 to fields[5]
-        } else {
-            if (fields.size != 8) throw LedgerInvalid("invalid field count", lineNo)
-            val sequence = fields[0].toLongOrNull() ?: throw LedgerInvalid("invalid sequence", lineNo)
-            if (sequence != expectedSeq || fields[6] != previous) throw LedgerInvalid("chain mismatch", lineNo)
-            val body = fields.subList(0, 7).joinToString("|")
-            val actualMac = hmac(body)
-            if (!constantEquals(actualMac, fields[7])) throw LedgerInvalid("authentication failed", lineNo)
-            decodeLegacyEvent(fields, lineNo) // validates all legacy fields before migration/use.
-            Format.LEGACY_V2 to fields[7]
+        val parsed = EvidenceLedgerCodec.verifyLine(line, expectedSeq, previous, lineNo, key, protector)
+        return if (parsed.first) Format.ENCRYPTED_V3 to parsed.second else Format.LEGACY_V2 to parsed.second
+    }
+
+    /**
+     * Decodes one [TailLine] that [verifyLine] already authenticated in this scan.
+     *
+     * The codec's verification entry point intentionally discards the decoded event, and the codec
+     * must not be modified here. This helper therefore repeats only the tail-window decode (never
+     * the HMAC/chain decision) for at most [MAX_TAIL_EVENTS] rows and fails closed on any mismatch.
+     */
+    private fun decodeVerifiedTailLine(item: TailLine): EvidenceEvent {
+        val fields = item.line.split('|')
+        if (!item.encrypted) {
+            if (fields.size != 8) throw LedgerInvalid("invalid field count", item.lineNo)
+            return EvidenceLedgerCodec.decodeLegacyEvent(fields, item.lineNo)
+        }
+        if (fields.size != 6) throw LedgerInvalid("invalid field count", item.lineNo)
+        val sequence = fields[1].toLongOrNull() ?: throw LedgerInvalid("invalid sequence", item.lineNo)
+        val atMillis = fields[2].toLongOrNull() ?: throw LedgerInvalid("invalid timestamp", item.lineNo)
+        if (sequence != item.sequence || fields[4] != item.previous) {
+            throw LedgerInvalid("chain mismatch", item.lineNo)
+        }
+        val activeProtector = protector ?: throw LedgerInvalid("encrypted ledger protector unavailable", item.lineNo)
+        val protectedBytes = EvidenceLedgerCodec.decodeB64(fields[3], item.lineNo)
+        val plaintext = try {
+            activeProtector.unprotect(sequence, atMillis, protectedBytes)
+        } catch (_: Exception) {
+            throw LedgerInvalid("evidence decryption failed", item.lineNo)
+        } finally {
+            protectedBytes.fill(0)
+        }
+        try {
+            val event = EvidenceLedgerCodec.decodeEvent(plaintext, item.lineNo)
+            if (event.atMillis != atMillis) throw LedgerInvalid("evidence timestamp mismatch", item.lineNo)
+            return event
+        } finally {
+            plaintext.fill(0)
         }
     }
 
@@ -417,22 +626,42 @@ class EvidenceLedger(
         val parent = file.parentFile ?: throw IOException("evidence parent missing")
         require(parent.mkdirs() || parent.isDirectory)
         val temp = Files.createTempFile(parent.toPath(), ".${file.name}.enc-", ".tmp").toFile()
-        var previous = ZERO_HASH
+        var previous = EvidenceLedgerCodec.ZERO_HASH
         var expectedSeq = 1L
+        var lineNo = 0L
         try {
             FileOutputStream(temp, false).use { output ->
-                boundedLines(file, MAX_LINE_BYTES) { line ->
-                    val fields = line.split('|')
-                    if (fields.size != 8 || fields.firstOrNull() == RECORD_VERSION_V3) throw IOException("legacy evidence migration format mismatch")
-                    val sequence = fields[0].toLongOrNull() ?: throw IOException("legacy evidence sequence invalid")
-                    if (sequence != expectedSeq || fields[6] != previous) throw IOException("legacy evidence chain mismatch")
-                    val body = fields.subList(0, 7).joinToString("|")
-                    if (!constantEquals(hmac(body), fields[7])) throw IOException("legacy evidence authentication failed")
-                    val event = decodeLegacyEvent(fields, expectedSeq)
-                    val encrypted = encodeEncryptedLine(sequence, event, previous, activeProtector)
-                    output.write(encrypted)
-                    previous = encrypted.toString(StandardCharsets.UTF_8).trimEnd('\n').substringAfterLast('|')
-                    expectedSeq++
+                EvidenceLedgerCodec.boundedLines(file, EvidenceLedgerCodec.MAX_LINE_BYTES) { line ->
+                    lineNo++
+                    if (lineNo == 1L && EvidenceLedgerRollover.isHeader(line)) {
+                        val headerFields = line.split('|')
+                        if (headerFields.size != 9 || !EvidenceLedgerCodec.HEX_64.matches(headerFields[6])) {
+                            throw IOException("legacy evidence header format mismatch")
+                        }
+                        output.write("$line\n".toByteArray(Charsets.UTF_8))
+                        previous = headerFields[6]
+                    } else {
+                        val fields = line.split('|')
+                        if (fields.size != 8) {
+                            throw IOException("legacy evidence migration format mismatch")
+                        }
+                        val sequence = fields[0].toLongOrNull()
+                            ?: throw IOException("legacy evidence sequence invalid")
+                        if (sequence != expectedSeq || fields[6] != previous) {
+                            throw IOException("legacy evidence chain mismatch")
+                        }
+                        val body = fields.subList(0, 7).joinToString("|")
+                        if (!EvidenceLedgerCodec.constantEquals(EvidenceLedgerCodec.hmac(key, body), fields[7])) {
+                            throw IOException("legacy evidence authentication failed")
+                        }
+                        val event = EvidenceLedgerCodec.decodeLegacyEvent(fields, expectedSeq)
+                        val encrypted = EvidenceLedgerCodec.encodeEncryptedLine(
+                            sequence, event, previous, key, activeProtector,
+                        )
+                        output.write(encrypted)
+                        previous = encrypted.toString(Charsets.UTF_8).trimEnd('\n').substringAfterLast('|')
+                        expectedSeq++
+                    }
                     if (temp.length() > maxBytes) throw IOException("encrypted evidence migration exceeds size limit")
                 }
                 output.fd.sync()
@@ -447,202 +676,19 @@ class EvidenceLedger(
         }
     }
 
-    private fun encodeLegacyLine(sequence: Long, event: EvidenceEvent, previous: String): ByteArray {
-        val body = listOf(
-            sequence.toString(),
-            event.atMillis.toString(),
-            b64(event.type),
-            b64(event.severity),
-            b64(event.subject),
-            b64(event.detail),
-            previous,
-        ).joinToString("|")
-        return "$body|${hmac(body)}\n".toByteArray(StandardCharsets.UTF_8)
-    }
-
-    private fun encodeEncryptedLine(
-        sequence: Long,
-        event: EvidenceEvent,
-        previous: String,
-        explicitProtector: EvidencePayloadProtector? = protector,
-    ): ByteArray {
-        val activeProtector = explicitProtector ?: throw IOException("evidence protector unavailable")
-        val plaintext = encodeEvent(event)
-        val protectedPayload = try {
-            activeProtector.protect(sequence, event.atMillis, plaintext)
-        } finally {
-            plaintext.fill(0)
-        }
-        return try {
-            val body = listOf(
-                RECORD_VERSION_V3,
-                sequence.toString(),
-                event.atMillis.toString(),
-                Base64.getUrlEncoder().withoutPadding().encodeToString(protectedPayload),
-                previous,
-            ).joinToString("|")
-            "$body|${hmac(body)}\n".toByteArray(StandardCharsets.UTF_8)
-        } finally {
-            protectedPayload.fill(0)
+    private fun encodeLine(sequence: Long, event: EvidenceEvent, previous: String): ByteArray {
+        val activeProtector = protector
+        return if (activeProtector == null) {
+            EvidenceLedgerCodec.encodeLegacyLine(sequence, event, previous, key)
+        } else {
+            EvidenceLedgerCodec.encodeEncryptedLine(sequence, event, previous, key, activeProtector)
         }
     }
 
-    private fun encodeEvent(event: EvidenceEvent): ByteArray {
-        validateEvent(event)
-        return ByteArrayOutputStream(256).use { bytes ->
-            DataOutputStream(bytes).use { output ->
-                output.write(EVENT_MAGIC)
-                output.writeLong(event.atMillis)
-                writeString(output, event.type, MAX_TYPE_BYTES)
-                writeString(output, event.severity, MAX_SEVERITY_BYTES)
-                writeString(output, event.subject, MAX_SUBJECT_BYTES)
-                writeString(output, event.detail, MAX_DETAIL_BYTES)
-                output.flush()
-            }
-            bytes.toByteArray()
-        }
-    }
-
-    private fun decodeEvent(payload: ByteArray, lineNo: Long): EvidenceEvent {
-        if (payload.size !in EVENT_MIN_BYTES..MAX_EVENT_PLAINTEXT_BYTES) throw LedgerInvalid("evidence payload size invalid", lineNo)
-        try {
-            DataInputStream(ByteArrayInputStream(payload)).use { input ->
-                val eventMagic = ByteArray(EVENT_MAGIC.size).also(input::readFully)
-                if (!MessageDigest.isEqual(eventMagic, EVENT_MAGIC)) throw LedgerInvalid("evidence payload magic mismatch", lineNo)
-                val atMillis = input.readLong()
-                val event = EvidenceEvent(
-                    type = readString(input, MAX_TYPE_BYTES),
-                    severity = readString(input, MAX_SEVERITY_BYTES),
-                    subject = readString(input, MAX_SUBJECT_BYTES),
-                    detail = readString(input, MAX_DETAIL_BYTES),
-                    atMillis = atMillis,
-                )
-                if (input.read() != -1) throw LedgerInvalid("evidence payload trailing bytes", lineNo)
-                validateEvent(event)
-                return event
-            }
-        } catch (error: LedgerInvalid) {
-            throw error
-        } catch (_: Exception) {
-            throw LedgerInvalid("evidence payload decode failed", lineNo)
-        }
-    }
-
-    private fun decodeLegacyEvent(fields: List<String>, lineNo: Long): EvidenceEvent {
-        try {
-            val event = EvidenceEvent(
-                type = String(Base64.getUrlDecoder().decode(fields[2]), StandardCharsets.UTF_8),
-                severity = String(Base64.getUrlDecoder().decode(fields[3]), StandardCharsets.UTF_8),
-                subject = String(Base64.getUrlDecoder().decode(fields[4]), StandardCharsets.UTF_8),
-                detail = String(Base64.getUrlDecoder().decode(fields[5]), StandardCharsets.UTF_8),
-                atMillis = fields[1].toLongOrNull() ?: throw LedgerInvalid("invalid timestamp", lineNo),
-            )
-            validateEvent(event)
-            return event
-        } catch (error: LedgerInvalid) {
-            throw error
-        } catch (_: Exception) {
-            throw LedgerInvalid("legacy evidence payload invalid", lineNo)
-        }
-    }
-
-    private fun validateEvent(event: EvidenceEvent) {
-        require(event.type.length in 1..80)
-        require(event.severity.length in 1..24)
-        require(event.subject.length <= 256)
-        require(event.detail.length <= 2048)
-        require(event.atMillis > 0L)
-    }
-
-    private fun writeString(output: DataOutputStream, value: String, maxBytes: Int) {
-        val bytes = value.toByteArray(StandardCharsets.UTF_8)
-        require(bytes.size <= maxBytes)
-        output.writeInt(bytes.size)
-        output.write(bytes)
-    }
-
-    private fun readString(input: DataInputStream, maxBytes: Int): String {
-        val length = input.readInt()
-        if (length !in 0..maxBytes) throw IOException("evidence string length invalid")
-        val bytes = ByteArray(length).also(input::readFully)
-        return bytes.toString(StandardCharsets.UTF_8)
-    }
-
-    private fun decodeB64(value: String, lineNo: Long): ByteArray = try {
-        Base64.getUrlDecoder().decode(value)
-    } catch (_: IllegalArgumentException) {
-        throw LedgerInvalid("evidence encoding invalid", lineNo)
-    }
-
-    private fun constantEquals(left: String, right: String): Boolean = MessageDigest.isEqual(
-        left.toByteArray(StandardCharsets.US_ASCII),
-        right.toByteArray(StandardCharsets.US_ASCII),
-    )
-
-    private class LedgerInvalid(message: String, val line: Long) : IOException(message)
-    private class LineTooLong : IOException()
-
-    private fun boundedLines(source: File, maxLine: Int, accept: (String) -> Unit) {
-        BufferedInputStream(FileInputStream(source), 8192).use { input ->
-            val line = ByteArrayOutputStream(minOf(maxLine, 512))
-            while (true) {
-                val value = input.read()
-                if (value < 0) {
-                    if (line.size() > 0) accept(line.toString(StandardCharsets.UTF_8.name()))
-                    break
-                }
-                if (value == 10) {
-                    accept(line.toString(StandardCharsets.UTF_8.name()))
-                    line.reset()
-                    continue
-                }
-                if (value != 13) {
-                    if (line.size() >= maxLine) throw LineTooLong()
-                    line.write(value)
-                }
-            }
-        }
-    }
-
-    private fun hmac(body: String): String = hmacWithKey(key, body)
-
-    private fun hmacWithKey(activeKey: SecretKey, body: String): String =
-        hex(BoundedSecretKeyCrypto.execute(activeKey) {
-            val mac = Mac.getInstance("HmacSHA256")
-            mac.init(activeKey)
-            mac.doFinal(body.toByteArray(StandardCharsets.UTF_8))
-        })
+    private fun currentLength(): Long = if (file.exists()) file.length() else 0L
 
     companion object {
-        private const val RECORD_VERSION_V3 = "3"
-        private const val ZERO_HASH = "0000000000000000000000000000000000000000000000000000000000000000"
-        private const val MAX_RECOVERY_MANIFEST_BYTES = 8192L
-        private const val MAX_LINE_BYTES = 24 * 1024
-        private const val MAX_TYPE_BYTES = 320
-        private const val MAX_SEVERITY_BYTES = 96
-        private const val MAX_SUBJECT_BYTES = 1024
-        private const val MAX_DETAIL_BYTES = 8192
-        private const val MAX_EVENT_PLAINTEXT_BYTES = 12 * 1024
-        private val EVENT_MAGIC = "VGTEVT01".toByteArray(StandardCharsets.US_ASCII)
-        private val EVENT_MIN_BYTES = EVENT_MAGIC.size + 8 + (4 * 4)
-        private val HEX_64 = Regex("[0-9a-f]{64}")
-
-        private fun b64(value: String): String = Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(value.toByteArray(StandardCharsets.UTF_8))
-
-        private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
-
-        private fun sha256(file: File): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            FileInputStream(file).use { input ->
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    digest.update(buffer, 0, read)
-                }
-            }
-            return hex(digest.digest())
-        }
+        /** Hard upper bound for [tailEvents]; the witness coordinator asks for 64. */
+        const val MAX_TAIL_EVENTS = 256
     }
 }

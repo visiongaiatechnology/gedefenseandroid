@@ -14,6 +14,23 @@ function Fail([string]$Message) {
     exit 1
 }
 
+# Android release artifacts must be reproducible against security-audit.sh, which builds with the
+# Linux NDK. A Windows NDK link produces a different x86_64 ELF from the same source. Delegate to
+# the Linux/WSL path when available so the checked-in helper matches the release audit byte-for-byte.
+if ($env:OS -eq 'Windows_NT') {
+    $Wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
+    if ($null -ne $Wsl) {
+        $WslRoot = $Root.Replace('\', '/')
+        if ($WslRoot -match '^([A-Za-z]):') {
+            $WslRoot = '/mnt/' + $matches[1].ToLowerInvariant() + $WslRoot.Substring(2)
+        }
+        & $Wsl.Source -- bash "$WslRoot/tools/build-go-netstack-wsl.sh"
+        if ($LASTEXITCODE -ne 0) { Fail 'WSL/Linux GaiaNet build failed.' }
+        Write-Host 'GAIANET_V2_BUILD_PASS'
+        exit 0
+    }
+}
+
 $Go = Get-Command go.exe -ErrorAction SilentlyContinue
 if ($null -eq $Go) { $Go = Get-Command go -ErrorAction SilentlyContinue }
 if ($null -eq $Go) { Fail 'Go was not found. GeDefense Mobile requires Go 1.26.8 to build GaiaNet V2.' }

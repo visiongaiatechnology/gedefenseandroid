@@ -1,5 +1,6 @@
 package de.visiongaia.gedefense.mobile
 
+import android.Manifest
 import android.app.PendingIntent
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.UserManager
 import de.visiongaia.gedefense.mobile.core.ManagedCaCertificateValidator
+import de.visiongaia.gedefense.mobile.titan.privilege.TitanShizukuOps
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -19,8 +21,11 @@ class TitanPolicyManager(context: Context) {
     private val dpm = appContext.getSystemService(DevicePolicyManager::class.java)
     private val admin = ComponentName(appContext, TitanDeviceAdminReceiver::class.java)
     val policyStore = TitanPolicyStore(appContext)
+    val shizukuOps = TitanShizukuOps(appContext)
     private val cachedSnapshot = AtomicReference(unavailableSnapshot("titan_initializing"))
     private val suspendedPackages = ConcurrentHashMap<String, Boolean>()
+
+    fun isShizukuEnforcementReady(): Boolean = shizukuOps.isAuthorized()
 
     fun initialize() {
         policyStore.initialize()
@@ -110,6 +115,14 @@ class TitanPolicyManager(context: Context) {
                     managedCaCount = dpm.getInstalledCaCerts(admin).size,
                     maxTimeToLockMillis = maxLock,
                     platformQueryOk = true,
+                    networkLoggingEnabled = dpm.isNetworkLoggingEnabled(admin),
+                    securityLoggingEnabled = dpm.isSecurityLoggingEnabled(admin),
+                    commonCriteriaModeEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        dpm.isCommonCriteriaModeEnabled(admin)
+                    } else false,
+                    mtePolicyEnforced = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        dpm.mtePolicy == DevicePolicyManager.MTE_ENABLED
+                    } else false,
                 )
             }
         } catch (error: PlatformCallUnavailableException) {
@@ -205,7 +218,14 @@ class TitanPolicyManager(context: Context) {
     }
 
     fun enforceQuarantine(packageName: String, quarantine: Boolean): TitanActionResult {
-        if (!snapshot().isDeviceOwner) return TitanActionResult(false, "DEVICE_OWNER_INACTIVE")
+        if (!snapshot().isDeviceOwner) {
+            if (shizukuOps.isAuthorized()) {
+                val res = shizukuOps.quarantinePackage(packageName, quarantine)
+                if (res.ok) suspendedPackages[packageName] = quarantine
+                return res
+            }
+            return TitanActionResult(false, "DEVICE_OWNER_INACTIVE")
+        }
         if (quarantine && !policyStore.autoSuspendOnQuarantine()) return TitanActionResult(true, "NETWORK_ONLY_QUARANTINE")
         return setPackageSuspended(packageName, quarantine)
     }
@@ -213,7 +233,12 @@ class TitanPolicyManager(context: Context) {
     fun setPackageSuspended(packageName: String, suspended: Boolean): TitanActionResult {
         if (packageName == appContext.packageName || !PACKAGE_PATTERN.matches(packageName)) return TitanActionResult(false, "PROTECTED_PACKAGE")
         val result = executePlatform("PACKAGE_SUSPEND_FAILED") {
-            if (!dpm.isDeviceOwnerApp(appContext.packageName)) return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+            if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+                if (shizukuOps.isAuthorized()) {
+                    return@executePlatform shizukuOps.quarantinePackage(packageName, suspended)
+                }
+                return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+            }
             if (suspended && isProtectedSystemPackageDirect(packageName)) return@executePlatform TitanActionResult(false, "SYSTEM_PACKAGE_NOT_SUSPENDED")
             val failed = dpm.setPackagesSuspended(admin, arrayOf(packageName), suspended)
             if (failed.isEmpty()) TitanActionResult(true, if (suspended) "PACKAGE_SUSPENDED" else "PACKAGE_UNSUSPENDED", changed = true)
@@ -226,7 +251,12 @@ class TitanPolicyManager(context: Context) {
     fun uninstallUserPackage(packageName: String): TitanActionResult {
         if (packageName == appContext.packageName || !PACKAGE_PATTERN.matches(packageName)) return TitanActionResult(false, "PROTECTED_PACKAGE")
         return executePlatform("UNINSTALL_FAILED") {
-            if (!dpm.isDeviceOwnerApp(appContext.packageName)) return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+            if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+                if (shizukuOps.isAuthorized()) {
+                    return@executePlatform shizukuOps.uninstallUserPackage(packageName)
+                }
+                return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+            }
             if (isProtectedSystemPackageDirect(packageName)) return@executePlatform TitanActionResult(false, "SYSTEM_PACKAGE_NOT_REMOVED")
             val nonce = ByteArray(16).also(UNINSTALL_RANDOM::nextBytes).let(::hex)
             val resultIntent = Intent(appContext, TitanPackageOperationReceiver::class.java)
@@ -269,6 +299,158 @@ class TitanPolicyManager(context: Context) {
             } else {
                 TitanActionResult(false, "CA_CERT_INSTALL_REJECTED")
             }
+        }
+    }
+
+    fun setNetworkLoggingEnabled(enabled: Boolean): TitanActionResult = executePlatform("NETWORK_LOGGING_FAILED") {
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        dpm.setNetworkLoggingEnabled(admin, enabled)
+        TitanActionResult(true, if (enabled) "NETWORK_LOGGING_ENABLED" else "NETWORK_LOGGING_DISABLED", changed = true)
+    }
+
+    fun retrieveNetworkLogs(): TitanLogResult = retrieveLogs("NETWORK_LOGS_FAILED") {
+        dpm.retrieveNetworkLogs(admin, 0L)?.size ?: 0
+    }
+
+    fun setSecurityLoggingEnabled(enabled: Boolean): TitanActionResult = executePlatform("SECURITY_LOGGING_FAILED") {
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        dpm.setSecurityLoggingEnabled(admin, enabled)
+        TitanActionResult(true, if (enabled) "SECURITY_LOGGING_ENABLED" else "SECURITY_LOGGING_DISABLED", changed = true)
+    }
+
+    fun retrieveSecurityLogs(preReboot: Boolean = false): TitanLogResult =
+        retrieveLogs(if (preReboot) "PRE_REBOOT_SECURITY_LOGS_FAILED" else "SECURITY_LOGS_FAILED") {
+            val events = if (preReboot) dpm.retrievePreRebootSecurityLogs(admin) else dpm.retrieveSecurityLogs(admin)
+            events?.size ?: 0
+        }
+
+    fun setPermittedAccessibilityServices(packages: Collection<String>): TitanActionResult =
+        executePlatform("ACCESSIBILITY_POLICY_FAILED") {
+            if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+                return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+            }
+            val sanitized = packages.asSequence()
+                .map(String::trim)
+                .filter(PACKAGE_PATTERN::matches)
+                .distinct()
+                .take(MAX_ACCESSIBILITY_PACKAGES)
+                .toList()
+            if (sanitized.size != packages.size) {
+                return@executePlatform TitanActionResult(false, "INVALID_PACKAGE")
+            }
+            if (!dpm.setPermittedAccessibilityServices(admin, sanitized)) {
+                return@executePlatform TitanActionResult(false, "ACCESSIBILITY_POLICY_REJECTED")
+            }
+            TitanActionResult(true, "ACCESSIBILITY_POLICY_SET", "packages=${sanitized.size}", changed = true)
+        }
+
+    fun setUsbDataSignalingEnabled(enabled: Boolean): TitanActionResult = executePlatform("USB_DATA_SIGNALING_FAILED") {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return@executePlatform TitanActionResult(false, "API_LEVEL_UNSUPPORTED")
+        }
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        dpm.setUsbDataSignalingEnabled(enabled)
+        TitanActionResult(true, if (enabled) "USB_DATA_ENABLED" else "USB_DATA_DISABLED", changed = true)
+    }
+
+    fun setCellular2gDisabled(disabled: Boolean): TitanActionResult = executePlatform("CELLULAR_2G_POLICY_FAILED") {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return@executePlatform TitanActionResult(false, "API_LEVEL_UNSUPPORTED")
+        }
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        if (disabled) dpm.addUserRestriction(admin, UserManager.DISALLOW_CELLULAR_2G)
+        else dpm.clearUserRestriction(admin, UserManager.DISALLOW_CELLULAR_2G)
+        TitanActionResult(true, if (disabled) "CELLULAR_2G_DISABLED" else "CELLULAR_2G_ENABLED", changed = true)
+    }
+
+    fun setPrivateDnsHost(host: String): TitanActionResult = executePlatform("PRIVATE_DNS_FAILED") {
+        val safeHost = host.trim().lowercase()
+        if (safeHost.length !in 3..253 || !PRIVATE_DNS_HOST.matches(safeHost)) {
+            return@executePlatform TitanActionResult(false, "INVALID_PRIVATE_DNS_HOST")
+        }
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            if (shizukuOps.isAuthorized()) {
+                return@executePlatform shizukuOps.setPrivateDnsHost(safeHost)
+            }
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        val mode = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, safeHost)
+        TitanActionResult(true, "PRIVATE_DNS_SET", "mode=$mode;host=$safeHost", changed = true)
+    }
+
+    fun setSensorPermissionGrant(packageName: String, permission: String, granted: Boolean): TitanActionResult =
+        executePlatform("SENSOR_PERMISSION_POLICY_FAILED") {
+            if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+                return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+            }
+            if (!PACKAGE_PATTERN.matches(packageName) || permission !in SENSOR_PERMISSIONS) {
+                return@executePlatform TitanActionResult(false, "INVALID_SENSOR_POLICY")
+            }
+            val state = if (granted) {
+                DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+            } else {
+                DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
+            }
+            if (!dpm.setPermissionGrantState(admin, packageName, permission, state)) {
+                return@executePlatform TitanActionResult(false, "SENSOR_PERMISSION_REJECTED")
+            }
+            TitanActionResult(true, "SENSOR_PERMISSION_SET", "package=$packageName permission=$permission granted=$granted", changed = true)
+        }
+
+    fun setCameraDisabled(disabled: Boolean): TitanActionResult = executePlatform("CAMERA_POLICY_FAILED") {
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        dpm.setCameraDisabled(admin, disabled)
+        TitanActionResult(true, if (disabled) "CAMERA_DISABLED" else "CAMERA_ENABLED", changed = true)
+    }
+
+    fun setScreenCaptureDisabled(disabled: Boolean): TitanActionResult = executePlatform("SCREEN_CAPTURE_POLICY_FAILED") {
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        dpm.setScreenCaptureDisabled(admin, disabled)
+        TitanActionResult(true, if (disabled) "SCREEN_CAPTURE_DISABLED" else "SCREEN_CAPTURE_ENABLED", changed = true)
+    }
+
+    fun setMtePolicy(enabled: Boolean): TitanActionResult = executePlatform("MTE_POLICY_FAILED") {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return@executePlatform TitanActionResult(false, "API_LEVEL_UNSUPPORTED")
+        }
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        dpm.setMtePolicy(if (enabled) DevicePolicyManager.MTE_ENABLED else DevicePolicyManager.MTE_DISABLED)
+        TitanActionResult(true, if (enabled) "MTE_ENABLED" else "MTE_DISABLED", changed = true)
+    }
+
+    fun setCommonCriteriaModeEnabled(enabled: Boolean): TitanActionResult = executePlatform("COMMON_CRITERIA_POLICY_FAILED") {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return@executePlatform TitanActionResult(false, "API_LEVEL_UNSUPPORTED")
+        }
+        if (!dpm.isDeviceOwnerApp(appContext.packageName)) {
+            return@executePlatform TitanActionResult(false, "DEVICE_OWNER_REQUIRED")
+        }
+        dpm.setCommonCriteriaModeEnabled(admin, enabled)
+        TitanActionResult(true, if (enabled) "COMMON_CRITERIA_ENABLED" else "COMMON_CRITERIA_DISABLED", changed = true)
+    }
+
+    private fun retrieveLogs(failureCode: String, action: () -> Int): TitanLogResult {
+        return try {
+            val count = BoundedAndroidCall.call(action = action)
+            TitanLogResult(true, "LOGS_RETRIEVED", count)
+        } catch (error: PlatformCallUnavailableException) {
+            TitanLogResult(false, failureCode, detail = error.reasonCode)
+        } catch (_: RuntimeException) {
+            TitanLogResult(false, failureCode, detail = "platform_failure")
         }
     }
 
@@ -316,6 +498,15 @@ class TitanPolicyManager(context: Context) {
         private val UNINSTALL_RANDOM = SecureRandom()
         private val HEX = "0123456789abcdef".toCharArray()
         private const val MAX_SUSPENSION_REFRESH_PACKAGES = 64
+        private const val MAX_ACCESSIBILITY_PACKAGES = 128
+        private val PRIVATE_DNS_HOST = Regex("[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?")
+        private val SENSOR_PERMISSIONS = setOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.BODY_SENSORS,
+        )
 
         private fun hex(bytes: ByteArray): String {
             val out = CharArray(bytes.size * 2)

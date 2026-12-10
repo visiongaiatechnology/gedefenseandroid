@@ -10,7 +10,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit(message)
 
-runtime = read('app/src/main/java/de/visiongaia/gedefense/mobile/AppRuntime.kt')
+runtime = "\n".join(p.read_text(encoding='utf-8') for p in sorted((root / 'app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRuntime*.kt')))
 native = read('app/src/main/java/de/visiongaia/gedefense/mobile/NativeGaiaNet.kt')
 diag = read('app/src/main/java/de/visiongaia/gedefense/mobile/DiagnosticsActivity.kt')
 snapshot = read('app/src/main/java/de/visiongaia/gedefense/mobile/ThreatEnforcementSelfTest.kt')
@@ -33,9 +33,9 @@ require('count != index.count' in native and 'fingerprint == index.fullPolicySha
         'GDTI count/fingerprint validation missing')
 require('No socket is opened' in native or 'No socket is opened' in snapshot,
         'no-egress contract not documented in source')
-require('recordBlockedFlow' not in runtime[runtime.index('private fun executeThreatPolicySelfTest'):runtime.index('private fun recordThreatSelfTestImmediateFailure')],
+require('recordBlockedFlow' not in runtime[runtime.index('internal fun AppRuntime.executeThreatPolicySelfTestImpl'):runtime.index('internal fun AppRuntime.recordThreatSelfTestImmediateFailureImpl')],
         'self-test pollutes production block metrics')
-block = runtime[runtime.index('private fun executeThreatPolicySelfTest'):runtime.index('private fun recordThreatSelfTestImmediateFailure')]
+block = runtime[runtime.index('internal fun AppRuntime.executeThreatPolicySelfTestImpl'):runtime.index('internal fun AppRuntime.recordThreatSelfTestImmediateFailureImpl')]
 require('evidence.append' not in block and 'recordThreatBlock' not in block,
         'self-test pollutes production Evidence/XDR')
 require('java.net.Socket' not in block and 'URL(' not in block,

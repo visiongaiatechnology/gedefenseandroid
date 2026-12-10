@@ -11,6 +11,10 @@ func TestParseDNSQueryName(t *testing.T) {
 		3, 'w', 'w', 'w', 7, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 3, 'c', 'o', 'm', 0,
 		0, 1, 0, 1,
 	}
+	name, qtype := parseDNSQuery(q)
+	if name != "www.example.com" || qtype != 1 {
+		t.Fatalf("unexpected dns name/qtype %q/%d", name, qtype)
+	}
 	if got := parseDNSQueryName(q); got != "www.example.com" {
 		t.Fatalf("unexpected dns name %q", got)
 	}

@@ -7,7 +7,7 @@ SETUP = (ROOT / "app/src/main/java/de/visiongaia/gedefense/mobile/DeviceSetupMan
 UPDATE = (ROOT / "app/src/main/java/de/visiongaia/gedefense/mobile/UpdateExperienceActivity.kt").read_text(encoding="utf-8")
 MAIN = (ROOT / "app/src/main/java/de/visiongaia/gedefense/mobile/MainActivity.kt").read_text(encoding="utf-8")
 STARTUP = (ROOT / "app/src/main/java/de/visiongaia/gedefense/mobile/StartupActivity.kt").read_text(encoding="utf-8")
-VPN = (ROOT / "app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt").read_text(encoding="utf-8")
+VPN = "\n".join(p.read_text(encoding='utf-8') for p in sorted((ROOT / 'app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 MANIFEST = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 
 required_setup = [

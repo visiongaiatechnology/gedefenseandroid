@@ -125,7 +125,8 @@ class EvidenceScreen(
         integrityStatus.text = activity.getString(if (integrityOk) R.string.ui_all_systems_secure else R.string.ui_attention_required)
         integrityStatus.setTextColor(if (integrityOk) GeDefenseUi.green else GeDefenseUi.red)
         integrityDetail.text = snapshot.vpnReason?.let { activity.getString(R.string.status_reason, it) } ?: activity.getString(R.string.ui_no_tampering)
-        recoverButton.visibility = if (snapshot.evidenceOk) View.GONE else View.VISIBLE
+        recoverButton.visibility =
+            if (snapshot.evidenceOk && !snapshot.evidenceCapacityExhausted) View.GONE else View.VISIBLE
     }
 
     private fun infoCard(icon: VgtIcon, title: String, status: TextView, detail: TextView, accent: Int): View = FrameLayout(activity).apply {

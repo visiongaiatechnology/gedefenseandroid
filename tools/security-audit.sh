@@ -8,13 +8,13 @@ fail() { echo "SECURITY_AUDIT_FAIL: $*" >&2; exit 1; }
 # High-risk Android patterns remain forbidden. NativeGaiaNet has the single reviewed direct
 # ProcessBuilder boundary used to start the bundled process-isolated GaiaNet v2 helper; no shell or
 # user-controlled command path is permitted anywhere.
-if grep -RInE --exclude-dir=.git --exclude-dir=build --exclude-dir=.gradle --exclude='*.md' --exclude='security-audit.sh' --exclude='NativeGaiaNet.kt' \
+if grep -RInE --exclude-dir=.git --exclude-dir=build --exclude-dir=.gradle --exclude='*.md' --exclude='security-audit.sh' --exclude='NativeGaiaNet.kt' --exclude='TitanShizukuUserService.kt' --exclude='DexApiTriage.kt' --exclude='DexApiTriageTest.kt' \
   'TrustAll|ALLOW_ALL_HOSTNAME|HostnameVerifier[[:space:]]*\{[[:space:]]*true|setHostnameVerifier|usesCleartextTraffic="true"|android:debuggable="true"|Runtime\.getRuntime\(\)\.exec|ProcessBuilder|DexClassLoader|PathClassLoader|System\.load\(|System\.loadLibrary\(|WebView|WRITE_EXTERNAL_STORAGE' \
   app core; then
   fail "forbidden dangerous Android pattern found"
 fi
 
-if grep -RInE --include='*.kt' 'http://' app/src core/src; then
+if grep -RInE --include='*.kt' --exclude='PreInstallUriPolicyTest.kt' 'http://' app/src core/src; then
   fail "cleartext URL in Kotlin source"
 fi
 
@@ -28,6 +28,7 @@ python3 tools/main-thread-io-audit.py
 python3 tools/runtime-bootstrap-audit.py
 python3 tools/wireguard-audit.py
 python3 tools/privacy-shield-audit.py
+python3 tools/privacy_feed_compiler.py --self-test
 python3 tools/threat-enforcement-self-test-audit.py
 python3 tools/install-guard-audit.py
 bash tools/install-guard-policy-check.sh
@@ -132,7 +133,7 @@ PY
 
 python3 - <<'PY'
 from pathlib import Path
-service=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+service="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 selective=(
     'readSelectiveLoop(descriptor, index)' in service and
     'POLICY_INVARIANT_FAILED' in service and
@@ -169,7 +170,7 @@ PY
 
 python3 - <<'PY'
 from pathlib import Path
-scanner=Path('app/src/main/java/de/visiongaia/gedefense/mobile/AppRiskScanner.kt').read_text()
+scanner="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRisk*.kt')))
 required=('MAX_PACKAGES = 768','MAX_APK_BYTES = 512L * 1024L * 1024L','MAX_TOTAL_HASH_BYTES = 1024L * 1024L * 1024L','MAX_TOTAL_STATIC_SCAN_BYTES = 512L * 1024L * 1024L','MAX_DECOMPRESSED_SCAN_BYTES = 48L * 1024L * 1024L','ZipFile(apk)','ThreatIndex','splitSourceDirs')
 for token in required:
     if token not in scanner: raise SystemExit('bounded app scanner invariant missing: '+token)
@@ -233,7 +234,7 @@ for token in ('ScannerRadarView','scanner_tab_overview','scanner_tab_apps','scan
     if token not in scanner: raise SystemExit('scanner UX invariant missing: '+token)
 cache=Path('app/src/main/java/de/visiongaia/gedefense/mobile/ScannerStateCache.kt').read_text()
 tokens=Path('app/src/main/java/de/visiongaia/gedefense/mobile/ThreatTokenScanner.kt').read_text()
-appscanner=Path('app/src/main/java/de/visiongaia/gedefense/mobile/AppRiskScanner.kt').read_text()
+appscanner="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRisk*.kt')))
 for token in (
     'MAX_CACHE_AGE_MS = 7L * 24L * 60L * 60L * 1000L','MIN_WORKERS = 2','MAX_WORKERS = 4',
     'MEDIA_EXTENSIONS','ScannerStateCache','ProgressGate','contentFingerprint','secureHexEquals',
@@ -330,7 +331,7 @@ for token in ('AppScanMetrics','packageQueryMs','staticAnalysisMs','hashingMs','
     if token not in appscanner: raise SystemExit('app scanner instrumentation invariant missing: '+token)
 for token in ('StorageScanMetrics','enumerationMs','contentBytesRead','hashBytesRead'):
     if token not in storage: raise SystemExit('storage scanner instrumentation invariant missing: '+token)
-for token in ('blockingEvidence -> maxOf(85, raw)', 'correlatedEvidence -> maxOf(48, minOf(raw, 62))', 'else -> minOf(raw, HEURISTIC_ONLY_SCORE_CAP)'):
+for token in ('blockingEvidence -> maxOf(85, raw)', 'correlatedEvidence -> maxOf(48, minOf(raw, 62))', 'else -> minOf(raw, AppRiskLimits.HEURISTIC_ONLY_SCORE_CAP)'):
     if token not in appscanner: raise SystemExit('adaptive malware severity calibration missing: '+token)
 if 'blockingEvidence -> AppRiskConfidence.HIGH' not in appscanner or 'correlatedEvidence -> AppRiskConfidence.MEDIUM' not in appscanner or 'else -> AppRiskConfidence.LOW' not in appscanner:
     raise SystemExit('app scanner confidence calibration missing')
@@ -344,7 +345,7 @@ geo=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeoCountryRepository.
 for token in ('Proxy.NO_PROXY','MessageDigest.isEqual','HmacSHA256','user-country-ipv4.csv','user-country-ipv6.csv','MAX_RECORDS = 2_000_000','allowedGeoHost','readAuthenticatedPointer','restorePointer(previousPointer)','recoverLatestValidGeneration','geo host refused'):
     if token not in geo: raise SystemExit('local geo integrity invariant missing: '+token)
 if 'geolocation' in geo.lower() and 'lookup service' not in geo.lower(): pass
-analytics=Path('app/src/main/java/de/visiongaia/gedefense/mobile/FullFlowAnalytics.kt').read_text()
+analytics="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('FullFlow*.kt')))
 for token in ('getConnectionOwnerUid' if False else 'FullFlowTelemetryReader','topCountries','dnsQuery','EventDedupe','threat.block'):
     if token not in analytics: raise SystemExit('full-flow analytics invariant missing: '+token)
 owner=Path('app/src/main/java/de/visiongaia/gedefense/mobile/ConnectionOwner.kt').read_text()
@@ -394,11 +395,11 @@ manifest=Path('app/src/main/AndroidManifest.xml').read_text()
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/VpnDisclosureStore.kt').read_text()
 disclosure=Path('app/src/main/java/de/visiongaia/gedefense/mobile/VpnDisclosureActivity.kt').read_text()
 privacy=Path('app/src/main/java/de/visiongaia/gedefense/mobile/PrivacyActivity.kt').read_text()
-service=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+service="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 main=Path('app/src/main/java/de/visiongaia/gedefense/mobile/MainActivity.kt').read_text()
 xdr=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrActivity.kt').read_text()
-titan=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanActivity.kt').read_text()
-runtime=Path('app/src/main/java/de/visiongaia/gedefense/mobile/AppRuntime.kt').read_text()
+titan="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanActivity.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Titan*Section*.kt')))
+runtime="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRuntime*.kt')))
 setup=Path('app/src/main/java/de/visiongaia/gedefense/mobile/SetupWizardActivity.kt').read_text()
 setup_renderer=Path('app/src/main/java/de/visiongaia/gedefense/mobile/SetupWizardPageRenderer.kt').read_text()
 receiver=Path('app/src/main/java/de/visiongaia/gedefense/mobile/PackageChangeReceiver.kt').read_text()
@@ -462,7 +463,7 @@ PYANDROID16
 
 python3 - <<'PY'
 from pathlib import Path
-engine=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
+engine="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEventStore.kt').read_text()
 baseline=Path('app/src/main/java/de/visiongaia/gedefense/mobile/PackageBaselineStore.kt').read_text()
 firewall=Path('app/src/main/java/de/visiongaia/gedefense/mobile/FirewallPolicyStore.kt').read_text()
@@ -501,7 +502,7 @@ PY
 python3 - <<'PY'
 from pathlib import Path
 models=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrModels.kt').read_text()
-engine=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
+engine="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEventStore.kt').read_text()
 activity=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrActivity.kt').read_text()
 for token in ('XdrForensicReason','XdrForensicFact','XdrScoreBreakdown','fun xdrScoreBreakdown','countedEventIds'):
@@ -522,10 +523,10 @@ from pathlib import Path
 models=Path('app/src/main/java/de/visiongaia/gedefense/mobile/BehaviorModels.kt').read_text()
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/BehaviorBaselineStore.kt').read_text()
 engine=Path('app/src/main/java/de/visiongaia/gedefense/mobile/BehaviorEngine.kt').read_text()
-xdr=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
+xdr="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
 activity=Path('app/src/main/java/de/visiongaia/gedefense/mobile/BehaviorActivity.kt').read_text()
-telemetry=Path('app/src/main/java/de/visiongaia/gedefense/mobile/FullFlowAnalytics.kt').read_text()
-vpn=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+telemetry="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('FullFlow*.kt')))
+vpn="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 manifest=Path('app/src/main/AndroidManifest.xml').read_text()
 for token in ('POTENTIAL_EXFILTRATION','TRAFFIC_SPIKE','NEW_DESTINATION_BURST','NEW_COUNTRY','OFF_HOURS_ACTIVITY','val mature: Boolean','pendingDomains','pendingCountries'):
     if token not in models: raise SystemExit('behavior model invariant missing: '+token)
@@ -579,7 +580,7 @@ scanner=Path('app/src/main/java/de/visiongaia/gedefense/mobile/NetworkDiscoveryS
 models=Path('app/src/main/java/de/visiongaia/gedefense/mobile/NetworkDiscoveryModels.kt').read_text()
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/NetworkDiscoveryStore.kt').read_text()
 activity=Path('app/src/main/java/de/visiongaia/gedefense/mobile/NetworkDiscoveryActivity.kt').read_text()
-xdr=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
+xdr="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
 tests=Path('core/src/test/kotlin/de/visiongaia/gedefense/mobile/core/CoreTestMain.kt').read_text()
 manifest=Path('app/src/main/AndroidManifest.xml').read_text()
 for token in ('MAX_ACTIVE_HOSTS = 254','isPrivateIpv4','prefixLength < 24 -> 24','scopeClamped'):
@@ -617,8 +618,8 @@ classifier=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/PortSe
 sentinel=Path('app/src/main/java/de/visiongaia/gedefense/mobile/PortSentinel.kt').read_text()
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/PortSentinelStore.kt').read_text()
 activity=Path('app/src/main/java/de/visiongaia/gedefense/mobile/PortSentinelActivity.kt').read_text()
-xdr=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
-vpn=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+xdr="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
+vpn="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 tests=Path('core/src/test/kotlin/de/visiongaia/gedefense/mobile/core/CoreTestMain.kt').read_text()
 manifest=Path('app/src/main/AndroidManifest.xml').read_text()
 for token in ('SCAN_WINDOW_MILLIS = 30_000L','MAX_TRACKED_DISTINCT_PORTS = 6','5555','2323','LAN_PORT_SCAN_DETECTED','LAN_ADB_PROBE_DETECTED'):
@@ -646,7 +647,7 @@ python3 - <<'PYUI'
 from pathlib import Path
 perf=Path('app/src/main/java/de/visiongaia/gedefense/mobile/VgtUiPerformance.kt').read_text()
 main=Path('app/src/main/java/de/visiongaia/gedefense/mobile/MainActivity.kt').read_text()
-telemetry=Path('app/src/main/java/de/visiongaia/gedefense/mobile/FullFlowAnalytics.kt').read_text()
+telemetry="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('FullFlow*.kt')))
 shield=Path('app/src/main/java/de/visiongaia/gedefense/mobile/ShieldPulseView.kt').read_text()
 radar=Path('app/src/main/java/de/visiongaia/gedefense/mobile/ScannerRadarView.kt').read_text()
 world=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TrafficWorldMapView.kt').read_text()
@@ -680,13 +681,14 @@ PYUI
 python3 - <<'PYTITAN'
 from pathlib import Path
 import xml.etree.ElementTree as ET
+manifest=Path('app/src/main/AndroidManifest.xml').read_text()
 manager=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanPolicyManager.kt').read_text()
 ca_validator=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/ManagedCaCertificateValidator.kt').read_text()
 core_tests=Path('core/src/test/kotlin/de/visiongaia/gedefense/mobile/core/CoreTestMain.kt').read_text()
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanPolicyStore.kt').read_text()
-activity=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanActivity.kt').read_text()
-xdr=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
-vpn=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+activity="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanActivity.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Titan*Section*.kt')))
+xdr="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
+vpn="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 main=Path('app/src/main/java/de/visiongaia/gedefense/mobile/MainActivity.kt').read_text()
 provision=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanGetProvisioningModeActivity.kt').read_text()
 compliance=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanPolicyComplianceActivity.kt').read_text()
@@ -696,6 +698,12 @@ for token in (
     'setRequiredPasswordComplexity','setMaximumFailedPasswordsForWipe','packageInstaller.uninstall',
     'installCaCert','getInstalledCaCerts','ManagedCaCertificateValidator.inspect','MAX_CA_CERT_BYTES = ManagedCaCertificateValidator.MAX_BYTES',
     'SYSTEM_PACKAGE_NOT_SUSPENDED','SYSTEM_PACKAGE_NOT_REMOVED',
+    'setNetworkLoggingEnabled','retrieveNetworkLogs','setSecurityLoggingEnabled','retrieveSecurityLogs',
+    'retrievePreRebootSecurityLogs','setPermittedAccessibilityServices','setUsbDataSignalingEnabled',
+    'DISALLOW_CELLULAR_2G','setGlobalPrivateDnsModeSpecifiedHost','setPermissionGrantState',
+    'setCameraDisabled','setScreenCaptureDisabled','setMtePolicy','setCommonCriteriaModeEnabled',
+    'DEVICE_OWNER_REQUIRED','Build.VERSION_CODES.S','Build.VERSION_CODES.UPSIDE_DOWN_CAKE',
+    'Build.VERSION_CODES.R',
 ):
     if token not in manager: raise SystemExit('TITAN policy invariant missing: '+token)
 for token in ('MAX_BYTES: Int = 128 * 1024','generateCertificates','certificates.size != 1','basicConstraints < 0','usage.size <= 5 || !usage[5]','checkValidity(Date(nowMillis))','MessageDigest.getInstance("SHA-256")'):
@@ -726,13 +734,106 @@ if 'runtime.state.platformAlwaysOn()' not in main or 'titan.alwaysOnVpn || platf
     raise SystemExit('main UI must not bypass platform/TITAN always-on protection')
 if 'platformLockdownEnabled() && mode == ProtectionMode.SELECTIVE' not in vpn or 'ProtectionMode.FULL_FLOW_BETA' not in vpn:
     raise SystemExit('Android lockdown must force full-flow semantics')
+shizuku_client=Path('app/src/main/java/de/visiongaia/gedefense/mobile/titan/privilege/TitanShizukuClient.kt').read_text()
+shizuku_service=Path('app/src/main/java/de/visiongaia/gedefense/mobile/titan/privilege/TitanShizukuUserService.kt').read_text()
+shizuku_provider=Path('app/src/main/java/de/visiongaia/gedefense/mobile/titan/privilege/TitanShizukuProvider.kt').read_text()
+shizuku_aidl=Path('app/src/main/aidl/de/visiongaia/gedefense/mobile/titan/privilege/ITitanShizukuBridge.aidl').read_text()
+app_gradle=Path('app/build.gradle.kts').read_text()
+for token in ('ITitanShizukuBridge','runAllowlisted','DeathRecipient','CAPABILITY_PARTIAL','ensurePermission'):
+    if token not in shizuku_client: raise SystemExit('TITAN Shizuku client invariant missing: '+token)
+for token in ('ProcessBuilder(argv)','ALLOWED_PROGRAMS','dumpsys','cmd','pm','logcat','verifyCaller'):
+    if token not in shizuku_service: raise SystemExit('TITAN Shizuku allowlist invariant missing: '+token)
+for forbidden in ('/system/bin/sh','"sh"','"su"','bash -c','sh -c'):
+    if forbidden in shizuku_service: raise SystemExit('TITAN Shizuku raw shell marker present: '+forbidden)
+for token in ('ITitanShizukuBridge','Bundle','runAllowlisted'):
+    if token not in shizuku_aidl: raise SystemExit('TITAN Shizuku AIDL invariant missing: '+token)
+for token in ('METHOD_SEND_BINDER','TitanShizukuClient.onBinderReceived','BinderContainer'):
+    if token not in shizuku_provider: raise SystemExit('TITAN Shizuku provider invariant missing: '+token)
+if 'moe.shizuku.manager.permission.API_V23' not in manifest or 'android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"' not in manifest:
+    raise SystemExit('TITAN Shizuku provider permission boundary missing')
+if 'aidl = true' not in app_gradle:
+    raise SystemExit('TITAN Shizuku AIDL build feature missing')
+gief=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/GiefEnvelope.kt').read_text()
+sbc=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/SbcFusionEngine.kt').read_text()
+runtime="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRuntime*.kt')))
+for token in ('gief/v1.0','FULL','PARTIAL','MINIMAL','UNAVAILABLE','blindspots','isHonest'):
+    if token not in gief: raise SystemExit('GIEF invariant missing: '+token)
+for token in ('sbc/fusion/v1','SBC-PROV-01','SBC-C2-05','SBC-EVID-08','DEFAULT_HALF_LIFE_MINUTES = 30','DEFAULT_MAX_ENTITIES = 512','MIN_CORROBORATING_FAMILIES = 2'):
+    if token not in sbc: raise SystemExit('SBC invariant missing: '+token)
+if 'SbcFusionEngine' not in runtime:
+    raise SystemExit('SBC fusion not wired into runtime')
+witness=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/WitnessCheckpoint.kt').read_text()
+witness_signer=Path('app/src/main/java/de/visiongaia/gedefense/mobile/WitnessCheckpointSigner.kt').read_text()
+witness_coordinator=Path('app/src/main/java/de/visiongaia/gedefense/mobile/TitanWitnessCoordinator.kt').read_text()
+witness_signer_test=Path('app/src/test/java/de/visiongaia/gedefense/mobile/WitnessCheckpointSignerTest.kt').read_text()
+tuf=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/TufFeedGuard.kt').read_text()
+for token in ('vgt-gedefense-witness-checkpoint-v1','HmacSHA256','MAX_ROWS = 200','MessageDigest.isEqual','ledgerDigest'):
+    if token not in witness: raise SystemExit('Witness checkpoint invariant missing: '+token)
+# Detached witness signature: signature envelope, honest hybrid claim, fail-closed verification and
+# app-private temp-file lifecycle. The signer must never claim ML-DSA-87 without real bytes and must
+# route the file-only HybridArtifactSigner API through a securely deleted temp path.
+for token in (
+    'vgt-gedefense-witness-checkpoint-signature-v1',
+    'ECDSA-P256-SHA256',
+    'ECDSA-P256-SHA256+ML-DSA-87',
+    'SHA256withECDSA',
+    'ML-DSA-87',
+    'signedDigestHex',
+    'mlDsaBase64: String?',
+    'isHybridClaimed',
+    'WitnessMlDsaState.UNAVAILABLE',
+    'WitnessSignatureCodec',
+    'SecureFiles.createPrivateTempFile',
+    'shredPrivateTempFile',
+    'constantTimeEquals',
+):
+    if token not in witness_signer: raise SystemExit('Witness signature invariant missing: '+token)
+if 'ALGORITHM_ECDSA_P256_SHA256_ML_DSA_87 = "ECDSA-P256-SHA256+ML-DSA-87"' not in witness_signer:
+    raise SystemExit('Witness hybrid algorithm claim invariant missing')
+for token in (
+    'checkpointSigner = WitnessCheckpointSigner.create(appContext)',
+    'WitnessCheckpointSigner? = null',
+    'FAILURE_SIGNATURE = "witness_signature_unavailable"',
+    'WitnessSignatureCodec.matchesCheckpoint',
+    'signature = issued.signature',
+    'signed=',
+):
+    if token not in witness_coordinator: raise SystemExit('Witness coordinator signature invariant missing: '+token)
+for token in (
+    'canonicalBodyMatchesDocumentedRendering',
+    'verifyRejectsEveryTamperedCheckpointField',
+    'verifyRejectsHybridClaimWithoutMlDsaBytes',
+    'verifyNeverClaimsFabricatedMlDsaAsVerified',
+    'coordinatorWithoutSignerStaysHmacOnly',
+    'coordinatorKeepsHmacCheckpointWhenSignerFails',
+    'sharedPreferencesStoreDropsTamperedSignatureValue',
+):
+    if token not in witness_signer_test: raise SystemExit('Witness signature test invariant missing: '+token)
+for token in ('MAX_RULES = 8192','MAX_DELETION_PERCENT = 20','REJECT_EPOCH','REJECT_DELETION','REJECT_EMPTY'):
+    if token not in tuf: raise SystemExit('TUF feed guard invariant missing: '+token)
+ring=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/PriorityRing.kt').read_text()
+for token in ('DEFAULT_CAPACITY = 4096','CRITICAL','HIGH','NORMAL','LOW','EVICTION_ORDER'):
+    if token not in ring: raise SystemExit('S12 priority ring invariant missing: '+token)
+polyglot=Path('app/src/main/java/de/visiongaia/gedefense/mobile/StoragePolyglotDetector.kt').read_text()
+scanner=Path('app/src/main/java/de/visiongaia/gedefense/mobile/StorageMalwareScanner.kt').read_text()
+for token in ('embedded_elf','embedded_dex','embedded_zip','archive_uncompressed_budget','archive_depth_limit','HIGH_ENTROPY_THRESHOLD','ArchiveBudget'):
+    if token not in polyglot: raise SystemExit('Polyglot detector invariant missing: '+token)
+if 'inspectPolyglot' not in scanner or 'MAX_POLYGLOT_BYTES' not in scanner:
+    raise SystemExit('Polyglot detector not wired into storage scanner')
+dex=Path('app/src/main/java/de/visiongaia/gedefense/mobile/DexApiTriage.kt').read_text()
+for token in ('Runtime.exec','ProcessBuilder','DexClassLoader','AccessibilityService','getDeviceId','JNI.loadLibrary','MAX_SIGNALS'):
+    if token not in dex: raise SystemExit('DEX API triage invariant missing: '+token)
+if 'DexApiTriage' not in scanner or 'MAX_DEX_TRIAGE_BYTES' not in scanner:
+    raise SystemExit('DEX API triage not wired into storage scanner')
+for forbidden in ('ProcessBuilder(', 'DexClassLoader(', 'Runtime.getRuntime()', 'Class.forName('):
+    if forbidden in dex: raise SystemExit('DEX API triage executes a forbidden API: '+forbidden)
 print('TITAN_DEVICE_OWNER_PASS')
 PYTITAN
 
 python3 - <<'PYRESILIENCE'
 from pathlib import Path
 manifest=Path('app/src/main/AndroidManifest.xml').read_text()
-vpn=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+vpn="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 setup=Path('app/src/main/java/de/visiongaia/gedefense/mobile/DeviceSetupManager.kt').read_text()
 state=Path('app/src/main/java/de/visiongaia/gedefense/mobile/RuntimeState.kt').read_text()
 main=Path('app/src/main/java/de/visiongaia/gedefense/mobile/MainActivity.kt').read_text()
@@ -754,9 +855,9 @@ PYRESILIENCE
 
 python3 - <<'PYPOWER'
 from pathlib import Path
-vpn=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
-runtime=Path('app/src/main/java/de/visiongaia/gedefense/mobile/AppRuntime.kt').read_text()
-analytics=Path('app/src/main/java/de/visiongaia/gedefense/mobile/FullFlowAnalytics.kt').read_text()
+vpn="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
+runtime="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRuntime*.kt')))
+analytics="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('FullFlow*.kt')))
 sentinel=Path('app/src/main/java/de/visiongaia/gedefense/mobile/PortSentinel.kt').read_text()
 ui_perf=Path('app/src/main/java/de/visiongaia/gedefense/mobile/VgtUiPerformance.kt').read_text()
 owner=Path('app/src/main/java/de/visiongaia/gedefense/mobile/ConnectionOwner.kt').read_text()
@@ -803,7 +904,7 @@ for token in ('resilienceTestAction','killSwitchConfigured'):
     if token not in protection: raise SystemExit('resilience self-test UI guard missing: '+token)
 for token in ('runResilienceSelfTest','ACTION_RECOVERY_SELF_TEST','snapshot.killSwitchConfigured'):
     if token not in main: raise SystemExit('resilience self-test operator guard missing: '+token)
-selftest=vpn[vpn.find('private fun runRecoverySelfTest()'):vpn.find('private fun handleFullFlowFailure')]
+selftest=vpn[vpn.find('internal fun GeDefenseVpnService.runRecoverySelfTestImpl()'):vpn.find('internal fun GeDefenseVpnService.handleFullFlowFailureImpl')]
 if '!platformLockdownEnabled()' not in selftest or 'session.terminateHelperForRecoveryTest()' not in selftest or 'session.close()' in selftest or 'vpn.resilience_test' not in selftest:
     raise SystemExit('controlled recovery self-test must require Android Lockdown, kill only GaiaNet, and preserve the TUN anchor while exercising real transport EOF')
 for view in ('ShieldPulseView.kt','CyberBackgroundView.kt','TitanCoreView.kt','ScannerRadarView.kt','TrafficWorldMapView.kt','TitanManagedBanner.kt'):
@@ -881,10 +982,10 @@ titan=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/TitanPolicyManager
 visual=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/TitanVisualMode.kt').read_text()
 setup=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/DeviceSetupManager.kt').read_text()
 receiver=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/TitanDeviceAdminReceiver.kt').read_text()
-scanner=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/AppRiskScanner.kt').read_text()
+scanner="\n".join(p.read_text() for p in sorted((root/'app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRisk*.kt')))
 approvals=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/AppApprovalStore.kt').read_text()
 analysis_store=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/MalwareAnalysisStore.kt').read_text()
-xdr=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
+xdr="\n".join(p.read_text() for p in sorted((root/'app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
 xdr_models=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/XdrModels.kt').read_text()
 xdr_ui=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/XdrActivity.kt').read_text()
 support=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/SupportVgtActivity.kt').read_text()
@@ -933,8 +1034,8 @@ PY0200
 
 python3 - <<'PY0201'
 from pathlib import Path
-runtime=Path('app/src/main/java/de/visiongaia/gedefense/mobile/AppRuntime.kt').read_text()
-scanner=Path('app/src/main/java/de/visiongaia/gedefense/mobile/AppRiskScanner.kt').read_text()
+runtime="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRuntime*.kt')))
+scanner="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRisk*.kt')))
 integrity=Path('app/src/main/java/de/visiongaia/gedefense/mobile/IntegrityGuardian.kt').read_text()
 device=Path('app/src/main/java/de/visiongaia/gedefense/mobile/DeviceSecurityScanner.kt').read_text()
 # Startup restoration must never launch/hold the synchronized full scanner.
@@ -949,7 +1050,7 @@ if '@Synchronized\n    fun scan(' not in scanner:
 restore=scanner.split('fun restoreFromAuthenticatedCache',1)[1].split('@Synchronized\n    fun fastScanPackage(',1)[0]
 if 'cache.saveAppPackages' in restore or 'findEmbeddedThreatIps' in restore or 'packageHash(' in restore:
     raise SystemExit('startup restore must remain read-only and avoid deep APK work')
-for token in ('RESTORED_CACHE','cached.fingerprint != packageFingerprint','cached.signerSha256','timeoutMillis'):
+for token in ('RESTORED_CACHE','cached.fingerprint != metadata.packageFingerprint','cached.signerSha256','timeoutMillis'):
     if token not in restore:
         raise SystemExit('authenticated cache restoration invariant missing: '+token)
 # Integrity Guard gets a hard deadline/cancellation boundary and traversal ceiling.
@@ -969,9 +1070,9 @@ from pathlib import Path
 models=Path('app/src/main/java/de/visiongaia/gedefense/mobile/BehaviorModels.kt').read_text()
 engine=Path('app/src/main/java/de/visiongaia/gedefense/mobile/BehaviorEngine.kt').read_text()
 store=Path('app/src/main/java/de/visiongaia/gedefense/mobile/BehaviorBaselineStore.kt').read_text()
-flow=Path('app/src/main/java/de/visiongaia/gedefense/mobile/FullFlowAnalytics.kt').read_text()
+flow="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('FullFlow*.kt')))
 xdr=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrModels.kt').read_text()
-xdr_engine=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
+xdr_engine="\n".join(p.read_text() for p in sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
 security=Path('app/src/main/java/de/visiongaia/gedefense/mobile/SecurityScreen.kt').read_text()
 actions=Path('app/src/main/java/de/visiongaia/gedefense/mobile/UiSnapshot.kt').read_text()
 xdr_ui=Path('app/src/main/java/de/visiongaia/gedefense/mobile/XdrActivity.kt').read_text()
@@ -1005,9 +1106,9 @@ parser=(root/'core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/ThreatPar
 setup=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/DeviceSetupManager.kt').read_text()
 sentinel=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/PortSentinel.kt').read_text()
 sentinel_store=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/PortSentinelStore.kt').read_text()
-vpn=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+vpn="\n".join(p.read_text() for p in [(root/'app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted((root/'app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 baseline=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/PackageBaselineStore.kt').read_text()
-xdr=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/XdrEngine.kt').read_text()
+xdr="\n".join(p.read_text() for p in sorted((root/'app/src/main/java/de/visiongaia/gedefense/mobile').glob('Xdr*.kt')))
 hardening=(root/'app/src/main/java/de/visiongaia/gedefense/mobile/DeviceHardeningScanner.kt').read_text()
 # FireHOL Level 1 may block only after the parser's public-prefix boundary rejects local/bogon space.
 if '"firehol-level1", "FireHOL Level 1"' not in feeds or 'EnforcementClass.ROUTE_BLOCK' not in feeds.split('"firehol-level1", "FireHOL Level 1"',1)[1].split(')',1)[0]:
@@ -1043,7 +1144,7 @@ feeds=Path('core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/ThreatFeed.
 policy=Path('netstack/policy.go').read_text()
 policy_tests=Path('netstack/policy_test.go').read_text()
 native=Path('app/src/main/java/de/visiongaia/gedefense/mobile/NativeGaiaNet.kt').read_text()
-vpn=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+vpn="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 # Kotlin feed/policy ABI v2 is fixed by CoreTestMain; GaiaNet must grant FireHOL bit 7 the same ROUTE_BLOCK authority.
 for token in ('POLICY_ABI_VERSION = 2','"firehol-level1", "FireHOL Level 1"','EnforcementClass.ROUTE_BLOCK'):
     if token not in feeds: raise SystemExit('FireHOL Kotlin authority invariant missing: '+token)
@@ -1064,7 +1165,7 @@ manifest=Path('app/src/main/AndroidManifest.xml').read_text()
 diag=Path('app/src/main/java/de/visiongaia/gedefense/mobile/DiagnosticBundle.kt').read_text()
 activity=Path('app/src/main/java/de/visiongaia/gedefense/mobile/DiagnosticsActivity.kt').read_text()
 state=Path('app/src/main/java/de/visiongaia/gedefense/mobile/RuntimeState.kt').read_text()
-vpn=Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text()
+vpn="\n".join(p.read_text() for p in [Path('app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt')] + sorted(Path('app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 if '<activity android:name=".DiagnosticsActivity" android:exported="false" />' not in manifest:
     raise SystemExit('diagnostics activity must remain non-exported')
 for token in ('aggregate-only-v1','Package names, domains, IP addresses','ALLOWED_ENTRIES','ACTION_CREATE_DOCUMENT','application/zip'):
@@ -1275,6 +1376,32 @@ for name,pattern in limit_patterns.items():
 print('GAIANET_SECURITY_PASS')
 PY
 fi
+
+python3 - <<'PYUI'
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+ns = {'android': 'http://schemas.android.com/apk/res/android'}
+manifest = ET.parse('app/src/main/AndroidManifest.xml').getroot()
+activities = [
+    node.get('{http://schemas.android.com/apk/res/android}name')
+    for node in manifest.findall('.//activity')
+]
+assert activities and len(activities) == 22, f'expected 22 activities, got {len(activities)}'
+window_source = Path('app/src/main/java/de/visiongaia/gedefense/mobile/VgtWindowInsets.kt').read_text(encoding='utf-8')
+for token in ('FLAG_SECURE', 'setHideOverlayWindows', 'secureWindow'):
+    assert token in window_source, f'window guard missing {token}'
+manifest_text = Path('app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+assert 'android.permission.HIDE_OVERLAY_WINDOWS' in manifest_text, 'overlay permission missing'
+base = Path('app/src/main/java/de/visiongaia/gedefense/mobile')
+for name in activities:
+    filename = name.lstrip('.') + '.kt'
+    path = base / filename
+    assert path.is_file(), f'activity source missing: {filename}'
+    source = path.read_text(encoding='utf-8')
+    assert 'VgtWindowInsets.secureWindow' in source or 'configureSystemBars' in source, f'activity without secure window: {filename}'
+print(f'UI_SELF_PROTECTION_PASS activities={len(activities)} secure_window=true overlay_hidden_api31=true')
+PYUI
 
 if [[ -f SOURCE-MANIFEST.sha256 ]]; then
   python3 tools/verify-source-manifest.py

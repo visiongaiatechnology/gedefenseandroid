@@ -57,7 +57,16 @@ object DurableAtomicFiles {
     }
 
     @Throws(IOException::class)
+    fun fsyncDirectory(directory: File) {
+        fsyncDirectory(directory.toPath())
+    }
+
+    @Throws(IOException::class)
     private fun fsyncDirectory(path: java.nio.file.Path) {
+        // The shipping target is Android/Linux, which supports directory fsync. Windows has no
+        // Java directory-fsync primitive and denies opening a directory channel; the core test
+        // harness runs there, so only that host platform uses the explicit no-op fallback.
+        if (System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) return
         try {
             FileChannel.open(path, StandardOpenOption.READ).use { channel -> channel.force(true) }
         } catch (error: UnsupportedOperationException) {

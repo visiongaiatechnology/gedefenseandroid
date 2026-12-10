@@ -26,14 +26,15 @@ type udpManager struct {
 	packageGate *packageEgressGate
 	writer      *tunWriter
 	telemetry   *telemetry
+	refusal     *portUnreachableSender
 	flowLimit   *flowLimiter
 	mu          sync.Mutex
 	flows       map[flowKey]*udpFlow
 	readBuffers sync.Pool
 }
 
-func newUDPManager(ctx context.Context, p *threatPolicy, privacy *privacyPolicy, gate *packageEgressGate, w *tunWriter, t *telemetry, limit *flowLimiter) *udpManager {
-	m := &udpManager{ctx: ctx, policy: p, privacy: privacy, packageGate: gate, writer: w, telemetry: t, flowLimit: limit, flows: make(map[flowKey]*udpFlow)}
+func newUDPManager(ctx context.Context, p *threatPolicy, privacy *privacyPolicy, gate *packageEgressGate, w *tunWriter, t *telemetry, limit *flowLimiter, refusal *portUnreachableSender) *udpManager {
+	m := &udpManager{ctx: ctx, policy: p, privacy: privacy, packageGate: gate, writer: w, telemetry: t, refusal: refusal, flowLimit: limit, flows: make(map[flowKey]*udpFlow)}
 	m.readBuffers.New = func() any { return make([]byte, 65527) }
 	return m
 }
@@ -46,14 +47,22 @@ func (m *udpManager) handle(p parsedPacket) {
 	m.mu.Lock()
 	existing := m.flows[key]
 	m.mu.Unlock()
+	// A QUIC short-header datagram on an unseen tuple is not a new logical connection. Dropping it
+	// before flow creation keeps short-header fanout out of the connection limiter; an associated
+	// flow (existing != nil) still forwards normally, and QUIC Initial/long headers may create flows.
+	if existing == nil && isUnassociatedQUICShortHeader(p) {
+		return
+	}
 	if existing == nil && m.packageGate != nil && !m.packageGate.allow(p) {
 		m.telemetry.quarantineBlocked(p)
+		m.refusal.send(p)
 		return
 	}
 	if existing == nil {
 		if action := m.privacy.encryptedDNSAction(p); action != privacyAllow {
 			m.telemetry.encryptedDNS(p, action)
 			if action == privacyBlock {
+				m.refusal.send(p)
 				return
 			}
 		}
@@ -73,6 +82,7 @@ func (m *udpManager) handle(p parsedPacket) {
 			if decision.Action != privacyAllow {
 				m.telemetry.privacy(p, quicMeta.SNI, decision)
 				if decision.Action == privacyBlock {
+					m.refusal.send(p)
 					if existing != nil {
 						existing.close("privacy_quic_sni_block")
 					}
@@ -84,6 +94,7 @@ func (m *udpManager) handle(p parsedPacket) {
 	match := m.policy.match(p.Dst)
 	if match.Action == actionBlock {
 		m.telemetry.blocked(p, match, p.TotalLen)
+		m.refusal.send(p)
 		return
 	}
 	m.mu.Lock()
@@ -126,8 +137,8 @@ func (m *udpManager) handle(p parsedPacket) {
 		return
 	}
 	if p.DstPort == 53 {
-		if name := parseDNSQueryName(p.UDP.Payload); name != "" {
-			m.telemetry.dnsQuery(f.stats.ID, name)
+		if name, qtype := parseDNSQuery(p.UDP.Payload); name != "" {
+			m.telemetry.dnsQuery(f.stats.ID, name, qtype)
 		}
 	} else if quicParsed {
 		f.quicInspected.Store(true)

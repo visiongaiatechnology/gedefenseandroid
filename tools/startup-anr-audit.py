@@ -13,9 +13,9 @@ def source(relative: str) -> str:
 
 
 application = source("app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseApplication.kt")
-runtime = source("app/src/main/java/de/visiongaia/gedefense/mobile/AppRuntime.kt")
+runtime = "\n".join(p.read_text(encoding='utf-8') for p in sorted((ROOT / 'app/src/main/java/de/visiongaia/gedefense/mobile').glob('AppRuntime*.kt')))
 startup = source("app/src/main/java/de/visiongaia/gedefense/mobile/StartupActivity.kt")
-service = source("app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt")
+service = (ROOT / 'app/src/main/java/de/visiongaia/gedefense/mobile/GeDefenseVpnService.kt').read_text(encoding='utf-8') + "\n" + "\n".join(p.read_text(encoding='utf-8') for p in sorted((ROOT / 'app/src/main/java/de/visiongaia/gedefense/mobile').glob('VpnService*.kt')))
 disclosure_store = source("app/src/main/java/de/visiongaia/gedefense/mobile/VpnDisclosureStore.kt")
 disclosure_activity = source("app/src/main/java/de/visiongaia/gedefense/mobile/VpnDisclosureActivity.kt")
 runtime_state = source("app/src/main/java/de/visiongaia/gedefense/mobile/RuntimeState.kt")
@@ -44,7 +44,7 @@ unbounded_executor_factories = [
 ]
 
 # Lifecycle teardown must not perform authenticated persistence/process waits synchronously.
-on_destroy_match = re.search(r"override fun onDestroy\(\) \{(?P<body>.*?)\n    \}\n\n    private fun destroyCleanup", service, re.S)
+on_destroy_match = re.search(r"override fun onDestroy\(\) \{(?P<body>.*?)\n    \}\n\n    (?:private|internal) fun destroyCleanup", service, re.S)
 on_destroy = on_destroy_match.group("body") if on_destroy_match else ""
 
 lazy_runtime_components = [
@@ -90,7 +90,7 @@ checks = {
     "derived_prf_bounded": "AndroidKeystoreGate.call" in derived_keys and "hardwarePrf" in derived_keys,
     "persistent_prf_bounded": "AndroidKeystoreGate.call" in persistent_keys and "rootWrapKey(create: Boolean)" in persistent_keys and "AndroidSecrets.hmacSha256(ROOT_PRF_ALIAS" in persistent_keys,
     "wrapped_aes_bounded": wrapped_keys.count("AndroidKeystoreGate.call") >= 2,
-    "runtime_constructor_deadline": "RUNTIME_BOOTSTRAP_DEADLINE_MS = 12_000L" in runtime and "future.get(RUNTIME_BOOTSTRAP_DEADLINE_MS" in runtime,
+    "runtime_constructor_deadline": "RUNTIME_BOOTSTRAP_DEADLINE_MS = 12_000L" in runtime and "future.get(AppRuntime.RUNTIME_BOOTSTRAP_DEADLINE_MS" in runtime,
     "runtime_no_eager_malware_snapshot": "AtomicReference(malwareAnalysisStore.load()" not in runtime,
     "storage_fingerprint_seed_lazy": "fingerprintSeed: ByteArray? by lazy" in storage_scanner and "VaultDomain.SCANNER_STORAGE" in storage_scanner,
     "no_throwable_constructor_hmac": not unsafe_constructor_hmac,

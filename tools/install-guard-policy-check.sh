@@ -33,6 +33,9 @@ fun main() {
 KT
 kotlinc -jvm-target 17 \
   "$ROOT/app/src/main/java/de/visiongaia/gedefense/mobile/InstallGuardPolicy.kt" \
+  "$ROOT/app/src/main/java/de/visiongaia/gedefense/mobile/InstallProvenancePolicy.kt" \
   "$ROOT/app/src/main/java/de/visiongaia/gedefense/mobile/BoundedInstallScanCall.kt" \
+  "$ROOT/core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/PermitBroker.kt" \
+  "$ROOT/core/src/main/kotlin/de/visiongaia/gedefense/mobile/core/SbcFusionEngine.kt" \
   "$TMP/TestMain.kt" -include-runtime -d "$TMP/install-guard-policy.jar"
 java -jar "$TMP/install-guard-policy.jar"

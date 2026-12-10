@@ -27,6 +27,13 @@ Not used:
 - third-party VPN/tun2socks stacks
 - third-party cryptographic libraries
 
+## TLS/QUIC fingerprint attribution
+
+GaiaNet implements the JA4/JA4S ClientHello fingerprint format independently in Go. The format and
+reference material are attributed to FoxIO JA4+ under BSD-3-Clause in
+[`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md). No FoxIO runtime library is linked, and a
+fingerprint is diagnostic context rather than a malware verdict.
+
 ## Go runtime
 
 GaiaNet Direct mode remains predominantly standard-library code. Embedded WireGuard uses the official pinned `wireguard-go 0.0.20250522` source plus its pinned `golang.org/x/*` dependencies. All required Go modules are stored under `third_party/go/` and resolved through local `replace` directives; release verification uses `GOPROXY=off` and `GOSUMDB=off` so a release build cannot fetch Go source from the network. Go `1.26.8` is pinned for the beta build.

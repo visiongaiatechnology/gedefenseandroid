@@ -19,8 +19,8 @@ android {
         applicationId = "de.visiongaia.gedefense.mobile"
         minSdk = 29
         targetSdk = 36
-        versionCode = 62
-        versionName = "0.31.0"
+        versionCode = 83
+        versionName = "1.0.2"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
@@ -58,6 +58,11 @@ android {
 
     buildFeatures {
         buildConfig = true
+        aidl = true
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     packaging {
@@ -71,4 +76,5 @@ dependencies {
     implementation(project(":core"))
     implementation(files("../third_party/android/zxing/zxing-android-embedded-4.3.0.aar"))
     implementation(files("../third_party/android/zxing/zxing-core-3.5.3.jar"))
+    testImplementation("junit:junit:4.13.2")
 }

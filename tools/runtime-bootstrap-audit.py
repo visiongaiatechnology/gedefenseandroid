@@ -20,7 +20,7 @@ def read(name: str) -> str:
 
 
 sources = {p.name: p.read_text(encoding="utf-8") for p in JAVA.glob("*.kt")}
-runtime = read("AppRuntime.kt")
+runtime = "\n".join(p.read_text(encoding="utf-8") for p in sorted(JAVA.glob("AppRuntime*.kt")))
 state = read("RuntimeState.kt")
 setup = read("DeviceSetupManager.kt")
 vault = read("SecureTelemetryVault.kt")
@@ -40,7 +40,7 @@ if eager_prefs:
 
 checks = {
     "runtime_shell_async": 'fun initializeAsync(context: Context)' in runtime and '"gedefense-runtime-constructor"' in runtime,
-    "runtime_constructor_deadline": 'RUNTIME_BOOTSTRAP_DEADLINE_MS = 12_000L' in runtime and 'future.get(RUNTIME_BOOTSTRAP_DEADLINE_MS' in runtime,
+    "runtime_constructor_deadline": 'RUNTIME_BOOTSTRAP_DEADLINE_MS = 12_000L' in runtime and 'future.get(AppRuntime.RUNTIME_BOOTSTRAP_DEADLINE_MS' in runtime,
     "native_helper_deferred": 'launchEnrichment("gaianet-helper", nativeGaiaNetBootstrap)' in runtime and 'NativeGaiaNet.initialize(app)' not in runtime,
     "native_helper_readiness": 'ProtectionMode.FULL_FLOW_BETA -> awaitLatch(nativeGaiaNetBootstrap, timeoutMillis)' in runtime,
     "critical_stages_bounded": 'CRITICAL_BOOTSTRAP_STAGE_TIMEOUT_MS = 6_000L' in runtime and runtime.count('ArrayBlockingQueue(CRITICAL_BOOTSTRAP_STAGES)') >= 2,

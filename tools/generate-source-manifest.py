@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / 'SOURCE-MANIFEST.sha256'
-EXCLUDE = {'SOURCE-MANIFEST.sha256', 'local.properties', '.lint-run.log', '.lint-run.exit', '.release-readiness-final.log', '.release-readiness-final.exit'}
+EXCLUDE = {'SOURCE-MANIFEST.sha256', 'local.properties', 'Next.md', '.lint-run.log', '.lint-run.exit', '.release-readiness-final.log', '.release-readiness-final.exit'}
 
 def digest(path: Path) -> str:
     h = hashlib.sha256()

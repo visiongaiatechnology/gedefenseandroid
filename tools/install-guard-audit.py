@@ -6,25 +6,25 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 java = ROOT / 'app/src/main/java/de/visiongaia/gedefense/mobile'
 net = ROOT / 'netstack'
-manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text()
-receiver = (java / 'PackageChangeReceiver.kt').read_text()
-guard = (java / 'InstallGuard.kt').read_text()
-scanner = (java / 'AppRiskScanner.kt').read_text()
-xdr = (java / 'XdrEngine.kt').read_text()
-titan = (java / 'TitanPolicyManager.kt').read_text()
-native = (java / 'NativeGaiaNet.kt').read_text()
-responder = (java / 'PackageEgressGate.kt').read_text()
-bounded_scan = (java / 'BoundedInstallScanCall.kt').read_text()
-analytics = (java / 'FullFlowAnalytics.kt').read_text()
-helper = (net / 'helper_main_process.go').read_text()
-engine = (net / 'engine.go').read_text()
-tcp = (net / 'tcp_manager.go').read_text()
-udp = (net / 'udp_manager.go').read_text()
-gate_go = (net / 'package_egress_gate.go').read_text()
-security = (ROOT / 'tools/security-audit.sh').read_text()
-release = (ROOT / 'tools/release-readiness.sh').read_text()
-architecture = (ROOT / 'ARCHITECTURE.md').read_text()
-readme = (ROOT / 'README.md').read_text()
+manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+receiver = (java / 'PackageChangeReceiver.kt').read_text(encoding='utf-8')
+guard = (java / 'InstallGuard.kt').read_text(encoding='utf-8')
+scanner = (java / 'AppRiskScanner.kt').read_text(encoding='utf-8')
+xdr = "\n".join(p.read_text(encoding='utf-8') for p in sorted(java.glob('Xdr*.kt')))
+titan = (java / 'TitanPolicyManager.kt').read_text(encoding='utf-8')
+native = (java / 'NativeGaiaNet.kt').read_text(encoding='utf-8')
+responder = (java / 'PackageEgressGate.kt').read_text(encoding='utf-8')
+bounded_scan = (java / 'BoundedInstallScanCall.kt').read_text(encoding='utf-8')
+analytics = "\n".join(p.read_text(encoding='utf-8') for p in sorted(java.glob('FullFlow*.kt')))
+helper = (net / 'helper_main_process.go').read_text(encoding='utf-8')
+engine = (net / 'engine.go').read_text(encoding='utf-8')
+tcp = (net / 'tcp_manager.go').read_text(encoding='utf-8')
+udp = (net / 'udp_manager.go').read_text(encoding='utf-8')
+gate_go = (net / 'package_egress_gate.go').read_text(encoding='utf-8')
+security = (ROOT / 'tools/security-audit.sh').read_text(encoding='utf-8')
+release = (ROOT / 'tools/release-readiness.sh').read_text(encoding='utf-8')
+architecture = (ROOT / 'ARCHITECTURE.md').read_text(encoding='utf-8')
+readme = (ROOT / 'README.md').read_text(encoding='utf-8')
 
 quarantine_pos = guard.find('holdStaged = xdr.setQuarantined(packageName, true)')
 fast_scan_pos = guard.find('scanner.fastScanPackage(packageName, index)')
@@ -61,7 +61,7 @@ checks = {
     'dynamic_gate_sync': "sendControl('Q', packageEgressGate.enabled())" in native and "case 'Q':" in helper and 'setPackageGateEnabled' in helper,
     'android_uid_authority': 'getConnectionOwnerUid' in responder and 'getPackagesForUid(uid)' in responder,
     'bounded_owner_lookup': 'BoundedAndroidCall.call(OWNER_RESOLVE_TIMEOUT_MS)' in responder and 'OWNER_RESOLVE_TIMEOUT_MS = 250L' in responder,
-    'unknown_owner_fail_closed': 'if (ownerPackages.isEmpty()) return VERDICT_DENY' in responder,
+    'unknown_owner_fail_closed': 'if (ownerPackages.isEmpty()) return PackageEgressProtocol.VERDICT_DENY' in responder,
     'native_query_fail_closed': 'packageGateQueryTimeout = 400 * time.Millisecond' in gate_go and 'g.failed.Store(true)' in gate_go and 'return false' in gate_go,
     'direct_tcp_before_egress': 'm.packageGate.allow(p)' in tcp and tcp.find('m.packageGate.allow(p)') < tcp.find('net.Dialer'),
     'direct_udp_before_egress': 'm.packageGate.allow(p)' in udp and udp.find('m.packageGate.allow(p)') < udp.find('dialer.DialContext'),
@@ -69,7 +69,7 @@ checks = {
     'fragment_bypass_closed': 'if e.packageGate != nil && e.packageGate.isEnabled()' in engine and 'e.telemetry.quarantineBlocked(packet)' in engine,
     'gate_failure_recycles_helper': 'e.packageGate.failedState()' in engine and 'package_egress_gate_failure' in engine,
     'policy_change_clears_flows': 'setPackageGateEnabled' in engine and 'e.tcp.closeAll("package_gate_policy_change")' in engine and 'e.udp.closeAll("package_gate_policy_change")' in engine,
-    'quarantine_telemetry': 'Q\\t%d' in (net / 'telemetry.go').read_text() and 'handlePackageQuarantine' in analytics and 'install_guard.network_block' in analytics,
+    'quarantine_telemetry': 'Q\\t%d' in (net / 'telemetry.go').read_text(encoding='utf-8') and 'handlePackageQuarantine' in analytics and 'install_guard.network_block' in analytics,
     'xdr_syncs_native_policy': 'NativeGaiaNet.syncPackageEgressQuarantine(firewallPolicy.quarantinedPackages())' in xdr,
     'honest_standard_boundary': 'does not guarantee' in responder and 'pre-first-launch hold remains a Device Owner / controlled installer feature' in responder,
     'public_boundary_documented': 'absolute first packet' in architecture and 'Device Owner' in architecture and 'InstallGuard' in readme,

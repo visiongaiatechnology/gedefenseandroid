@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "app/src/main/java/de/visiongaia/gedefense/mobile"
 
 runtime = (JAVA / "RuntimeState.kt").read_text()
-vpn = (JAVA / "GeDefenseVpnService.kt").read_text()
-analytics = (JAVA / "FullFlowAnalytics.kt").read_text()
+vpn = (JAVA / 'GeDefenseVpnService.kt').read_text() + "\n" + "\n".join(p.read_text() for p in sorted(JAVA.glob('VpnService*.kt')))
+analytics = "\n".join(p.read_text() for p in sorted(JAVA.glob("FullFlow*.kt")))
 diagnostics = (JAVA / "DiagnosticBundle.kt").read_text()
 vault = (JAVA / "SecureTelemetryVault.kt").read_text()
 evidence = (JAVA / "AndroidEvidence.kt").read_text()
@@ -42,11 +42,14 @@ if '"route_install_failed"' in vpn:
 # Threat-block Evidence is fail-closed; XDR enrichment is explicitly non-fatal after the block has
 # already been enforced and journalled. Other telemetry handlers (Privacy/InstallGuard) may also
 # append Evidence, so scope this invariant to handleBlocked rather than relying on first-match order.
-blocked_start = analytics.find('private fun handleBlocked(')
-blocked_end = analytics.find('private fun notifyUi(', blocked_start)
-if blocked_start < 0 or blocked_end < 0:
+blocked_match = re.search(
+    r'(?:private|internal) fun (?:FullFlowTelemetryReader\.)?handleBlocked\(.*?\n}',
+    analytics,
+    re.S,
+)
+if blocked_match is None:
     raise SystemExit('FULL_FLOW_AVAILABILITY_FAIL telemetry_split_handler_missing')
-blocked = analytics[blocked_start:blocked_end]
+blocked = blocked_match.group(0)
 evidence_pos = blocked.find('runtime.evidence.append(')
 fatal_pos = blocked.find('main.post { onFatal(code) }')
 xdr_pos = blocked.find('runtime.xdr.recordThreatBlock(')
@@ -85,7 +88,7 @@ for token in (
     'if (!runtime.executeBackground("vpn-bootstrap-wait")',
     'handleFullFlowFailure(reason)',
     'portSentinel.rebind(preferredUnderlay)',
-    'scheduleControl(HANDOVER_DEBOUNCE_MS)',
+    'scheduleControl(GeDefenseVpnService.HANDOVER_DEBOUNCE_MS)',
     'scheduleControl(delay)',
 ):
     if token not in vpn:

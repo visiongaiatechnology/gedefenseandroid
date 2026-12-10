@@ -141,7 +141,7 @@ Policy fingerprint: %3$s…</string>
     <string name="vpn_full_guarded">Full Flow protected</string>
     <string name="live_flow_title">Live Full-Flow Traffic</string>
     <string name="full_flow_enable_for_live">Enable Full Flow Beta to see live destination-aware traffic per app.</string>
-    <string name="full_flow_summary" tools:ignore="PluralsCandidate">%1$d active flows · TX %2$s · RX %3$s · %4$d blocked</string>
+    <string name="full_flow_summary" tools:ignore="PluralsCandidate">%1$d active flows · %2$d opened in session · TX %3$s · RX %4$s · %5$d blocked</string>
     <string name="full_flow_app_detail" tools:ignore="PluralsCandidate">%1$d active · %2$d blocked · %3$d correlated · %4$d annotated</string>
     <string name="geo_database_ready" tools:ignore="PluralsCandidate">Local country database ready · %1$,d ranges · updated %2$s</string>
     <string name="geo_database_missing">Local country database not ready. Synchronize feeds to fetch and verify it.</string>
@@ -154,6 +154,10 @@ Policy fingerprint: %3$s…</string>
     <string name="status_full_guarded">Full Flow protection is active.</string>
     <string name="status_full_flow_failed">Full Flow transport stopped safely after a native transport failure.</string>
     <string name="ui_active_flows">Active flows</string>
+    <string name="ui_opened_flows">Opened flows (session)</string>
+    <string name="privacy_decision_counts" tools:ignore="PluralsCandidate">Privacy decisions: %1$d observed · %2$d blocked</string>
+    <string name="privacy_encrypted_dns_counts" tools:ignore="PluralsCandidate">Encrypted DNS / port 853: %1$d observed · %2$d blocked</string>
+    <string name="privacy_private_dns_conservative_hint" tools:ignore="PluralsCandidate">Private DNS (DoT/DoQ on 853) was observed %1$d time(s) but not blocked. CONSERVATIVE only observes port 853; use BALANCED or STRICT to block it.</string>
     <string name="ui_apps_active">Apps active</string>
     <string name="ui_authenticated">Authenticated</string>
     <string name="ui_baseline">Baseline</string>
@@ -540,6 +544,18 @@ Policy fingerprint: %3$s…</string>
     <string name="xdr_sensor_sentinel">Network Port Sentinel</string>
     <string name="port_sentinel_confirm">Confirm</string>
     <string name="titan_title">TITAN</string>
+    <string name="titan_shizuku_title">TITAN SHELL · SHIZUKU</string>
+    <string name="titan_shizuku_body">Level 2 bridge without root. Enables spyware AppOps/accessibility audits (SBC PERSIST/CRED), OS app suspend/force-stop on quarantine, install verifier &amp; Doze self-guard via fixed argv allowlist.</string>
+    <string name="titan_shizuku_status" tools:ignore="PluralsCandidate">Capability: %1$s</string>
+    <string name="titan_shizuku_authorize">Request Shizuku authorization</string>
+    <string name="titan_shizuku_authorize_result" tools:ignore="PluralsCandidate">Capability: %1$s · Permission: %2$s</string>
+    <string name="titan_shizuku_audit">Spyware audit (AppOps &amp; Accessibility)</string>
+    <string name="titan_shizuku_audit_result" tools:ignore="PluralsCandidate">Capability: %1$s · OK=true\nAccessibility: %2$d · Clipboard: %3$d · Mic: %4$d · Overlay: %5$d\nSBC signals emitted: %6$d · Private DNS: %7$s</string>
+    <string name="titan_shizuku_harden">Apply OS hardening &amp; Doze guard</string>
+    <string name="titan_shizuku_harden_confirm">Applies Play/ADB install verification, Doze battery allowlisting for GeDefense, and encrypted Private DNS (dns.quad9.net) via Shizuku without root.</string>
+    <string name="titan_shizuku_harden_apply">Apply hardening</string>
+    <string name="titan_shizuku_probe">Probe background AppOps</string>
+    <string name="titan_shizuku_probe_result" tools:ignore="PluralsCandidate">Capability: %1$s · OK=%2$s\n%3$s</string>
     <string name="titan_subtitle">Device Owner hardening · OS-level response and policy enforcement</string>
     <string name="titan_open">Open TITAN</string>
     <string name="titan_admin_label">GeDefense TITAN Device Policy Controller</string>
@@ -623,6 +639,20 @@ Policy fingerprint: %3$s…</string>
     <string name="titan_ca_confirm_title">Install managed CA certificate?</string>
     <string name="titan_ca_confirm_body">Subject: %1$s\n\nIssuer: %2$s\nExpires: %3$s\nSHA-256: %4$s\n\nThis changes the managed device trust store. Only continue if you independently trust this CA.</string>
     <string name="titan_ca_install">Install CA certificate</string>
+    <string name="titan_witness_title">Local witness ledger</string>
+    <string name="titan_witness_body">Local-only HMAC-SHA256 checkpoints over the Evidence ledger tail. There is no pairing, remote verifier or transport; READY only means one authenticated checkpoint is durably stored. A periodic refresh runs at most every 30 minutes while Full Flow is active, and the card never claims a signature the stored envelope does not contain.</string>
+    <string name="titan_witness_state_ready">READY</string>
+    <string name="titan_witness_state_unpaired">UNPAIRED</string>
+    <string name="titan_witness_checkpoints">Checkpoints: %1$d</string>
+    <string name="titan_witness_sequence">Sequence: %1$d</string>
+    <string name="titan_witness_none">No checkpoint has been stored yet.</string>
+    <string name="titan_witness_signature">Detached signature: %1$s</string>
+    <string name="titan_witness_unsigned">none (HMAC-SHA256 only)</string>
+    <string name="titan_witness_last_checkpoint">Last checkpoint: %1$s</string>
+    <string name="titan_witness_last_attempt">Last refresh attempt: %1$s</string>
+    <string name="titan_witness_last_failure">Last failure: %1$s</string>
+    <string name="titan_witness_no_failure">No refresh failure recorded.</string>
+    <string name="titan_witness_refresh">Create witness checkpoint now</string>
     <string name="ui_feed_ratio">%1$d/%2$d</string>
     <string name="hardening_score_pending">--/100</string>
 
@@ -823,6 +853,73 @@ Policy fingerprint: %3$s…</string>
     <string name="titan_light_state_active">TITAN LIGHT · DEVICE ADMIN ACTIVE</string>
     <string name="titan_light_state_body">Classic Android Device Administrator is active. TITAN Light can enforce supported local hardening and response controls; full MDM features still require Device Owner.</string>
     <string name="titan_light_wipe_warning" tools:ignore="PluralsCandidate">Optional: after %1$d failed password attempts Android can wipe the device. Enable only if this destructive policy is explicitly wanted.</string>
+    <string name="titan_pol_title">ENTERPRISE POLICY CONTROLS</string>
+    <string name="titan_pol_body">Device Owner policies for telemetry, connectivity, sensors and platform hardening. Every action requires explicit confirmation and reports the platform result code. Nothing is toggled automatically.</string>
+    <string name="titan_pol_owner_required">DEVICE OWNER REQUIRED</string>
+    <string name="titan_pol_owner_hint">TITAN is not Device Owner on this device. All controls below stay disabled; no policy is applied, queued or simulated.</string>
+    <string name="titan_pol_state_hint">Readable state exists for logging, MTE and Common Criteria only. All other blocks report the result of the last action.</string>
+    <string name="titan_pol_api_unavailable">Unavailable on this device: requires %1$s (API %2$d).</string>
+    <string name="titan_pol_group_telemetry">TELEMETRY</string>
+    <string name="titan_pol_group_connectivity">CONNECTIVITY</string>
+    <string name="titan_pol_group_sensors">SENSORS &amp; CAPTURE</string>
+    <string name="titan_pol_group_platform">PLATFORM HARDENING</string>
+    <string name="titan_pol_last_result">LAST RESULT</string>
+    <string name="titan_pol_result_ok">APPLIED</string>
+    <string name="titan_pol_result_failed">FAILED</string>
+    <string name="titan_pol_result_events" tools:ignore="PluralsCandidate">Aggregated log event count: %1$d.</string>
+    <string name="titan_pol_state_on">ON</string>
+    <string name="titan_pol_state_off">OFF</string>
+    <string name="titan_pol_confirm_title">Confirm policy change</string>
+    <string name="titan_pol_confirm_body">%1$s\n\nTITAN applies this immediately device-wide and reports the platform result code.</string>
+    <string name="titan_pol_confirm_destructive_body">%1$s\n\nThis restricts OS-level functions device-wide. It stays active until explicitly reverted.</string>
+    <string name="titan_pol_confirm_read_body">%1$s\n\nTITAN reads the platform log store and reports an aggregated event count. No log content is exported.</string>
+    <string name="titan_pol_review">Review</string>
+    <string name="titan_pol_required_field">This field is required.</string>
+    <string name="titan_pol_enable">Enable</string>
+    <string name="titan_pol_disable">Disable</string>
+    <string name="titan_pol_restore">Restore</string>
+    <string name="titan_pol_allow">Allow</string>
+    <string name="titan_pol_retrieve">Retrieve</string>
+    <string name="titan_pol_grant">Grant</string>
+    <string name="titan_pol_deny">Deny</string>
+    <string name="titan_pol_pin_host">Pin host</string>
+    <string name="titan_pol_set_list">Set list</string>
+    <string name="titan_pol_netlog_title">Network logging</string>
+    <string name="titan_pol_netlog_body">Platform DNS and connection logging. Retrieval returns an aggregated event count only; raw log entries are never displayed.</string>
+    <string name="titan_pol_seclog_title">Security logging</string>
+    <string name="titan_pol_seclog_body">Security log for pre-reboot analysis. Retrieval returns only the number of available events, never their content.</string>
+    <string name="titan_pol_usb_title">USB data signaling</string>
+    <string name="titan_pol_usb_body">Cuts the USB data lines while charging stays available. Android 12 or newer. The current value is not readable through the DPC API.</string>
+    <string name="titan_pol_2g_title">Cellular 2G</string>
+    <string name="titan_pol_2g_body">Removes the 2G fallback for cellular networks. Android 14 or newer and modem support required. The current value is not readable through the DPC API.</string>
+    <string name="titan_pol_dns_title">Private DNS specified host</string>
+    <string name="titan_pol_dns_body">Pins one DoT host as the device-wide private DNS mode. The hostname is validated locally and by the platform.</string>
+    <string name="titan_pol_a11y_title">Permitted accessibility services</string>
+    <string name="titan_pol_a11y_body">Limits which packages may run as accessibility services. Comma-separated package names; TITAN validates every entry.</string>
+    <string name="titan_pol_sensor_title">Sensor permissions</string>
+    <string name="titan_pol_sensor_body">Grants or denies one sensitive permission for one package. Allowed: CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, BODY_SENSORS.</string>
+    <string name="titan_pol_camera_title">Camera</string>
+    <string name="titan_pol_camera_body">Disables the camera device-wide, including system apps. Reversible with Allow.</string>
+    <string name="titan_pol_capture_title">Screen capture</string>
+    <string name="titan_pol_capture_body">Blocks screenshots and screen recording device-wide. Reversible with Allow.</string>
+    <string name="titan_pol_mte_title">MTE policy</string>
+    <string name="titan_pol_mte_body">Memory Tagging Extension policy. Android 14 or newer; actual enforcement also depends on the SoC.</string>
+    <string name="titan_pol_cc_title">Common Criteria mode</string>
+    <string name="titan_pol_cc_body">Common Criteria mode strengthens platform security requirements. Android 11 or newer.</string>
+    <string name="titan_pol_dns_label">DoT hostname</string>
+    <string name="titan_pol_dns_hint">dns.example.net</string>
+    <string name="titan_pol_dns_confirm">%1$s will be pinned as the device-wide private DNS host. DNS resolution fails closed for apps that cannot use this host. The change is applied immediately.</string>
+    <string name="titan_pol_a11y_label">Package names, comma separated</string>
+    <string name="titan_pol_a11y_hint">com.example.service, org.example.a11y</string>
+    <string name="titan_pol_a11y_confirm">Only these packages may run as accessibility services:\n\n%1$s\n\nThe change is applied immediately.</string>
+    <string name="titan_pol_a11y_confirm_empty">No package name was entered. An empty list blocks every accessibility service, including screen readers and switch access, until a new list is set. The change is applied immediately.</string>
+    <string name="titan_pol_sensor_package_label">Package name</string>
+    <string name="titan_pol_sensor_package_hint">com.example.app</string>
+    <string name="titan_pol_sensor_permission_label">Permission</string>
+    <string name="titan_pol_sensor_permission_hint">android.permission.CAMERA</string>
+    <string name="titan_pol_sensor_confirm">%1$s will be set to %2$s for package %3$s. The change is applied immediately.</string>
+    <string name="titan_pol_sensor_granted">GRANTED</string>
+    <string name="titan_pol_sensor_denied">DENIED</string>
     <string name="xdr_fact_analysis_mode">Analysis mode</string>
     <string name="xdr_fact_approval">Approval state</string>
     <string name="xdr_fact_capability_score">Capability score</string>
@@ -1115,18 +1212,21 @@ Validates loaded ThreatIndex → ROUTE_BLOCK match → route coverage → GDTI s
     <string name="scanner_install_guard_stage_fast">Fast verdict</string>
     <string name="scanner_install_guard_stage_deep">Deep scan</string>
     <string name="scanner_install_guard_active_body">%1$s · %2$s</string>
+    <string name="scanner_check_apk">Check APK</string>
+    <string name="scanner_check_apk_body">Opens the pre-install inspector for a single APK. It inspects metadata and signer identity but never installs, modifies or uploads anything.</string>
+    <string name="scanner_check_apk_failed">Pre-install inspector unavailable.</string>
     <string name="live_policy_refresh_failed_stopped">The policy was saved, but the live VPN could not be refreshed. Protection was stopped to avoid enforcing stale rules.</string>
 
     <string name="update_experience_title">GeDefense updated</string>
     <string name="update_experience_subtitle">Review the security changes and refresh protection for this version.</string>
     <string name="update_experience_version">Version %1$s</string>
     <string name="update_experience_whats_new">What’s new</string>
-    <string name="update_experience_threat_title">Passive TLS-SNI &amp; QUIC parsing</string>
-    <string name="update_experience_threat_body">GaiaNet now extracts TLS ClientHello (SNI, ALPN, JA3/JA4) and QUIC Initial domains passively without root or MITM-CA — plus bundled offline GeoIP coverage.</string>
-    <string name="update_experience_state_title">Per-App Smart-Firewall &amp; 7d Atlas</string>
-    <string name="update_experience_state_body">Enforce Block All, LAN Only, No New Domains, or No Background per app via PackageEgressGate, and inspect 24h / 48h / 7d flows in the expanded Data-Leak Atlas.</string>
-    <string name="update_experience_flow_title">Glass notifications, LAN &amp; XDR fixes</string>
-    <string name="update_experience_flow_body">Adaptive green/red glass notification cards, accurate HyperOS SELinux detection, improved Wi-Fi LAN discovery, and hardened Samsung WireGuard stability.</string>
+    <string name="update_experience_threat_title">Pre-Install APK &amp; Offline Forensics</string>
+    <string name="update_experience_threat_body">Inspect APK packages, signatures, installer provenance, DEX/ELF payloads, polyglots, and bounded bugreport.zip / AndroidQF archives locally before installation.</string>
+    <string name="update_experience_state_title">TITAN Quarantine, Witness &amp; Shizuku</string>
+    <string name="update_experience_state_body">Multi-signal SBC quarantine &amp; permit controls, ECDSA P-256 / optional ML-DSA-87 witness checkpoints, plus fixed release Shizuku bridge &amp; AppOps verification.</string>
+    <string name="update_experience_flow_title">TUF Feed Guard, Privacy Shield &amp; Rollover</string>
+    <string name="update_experience_flow_body">Tamper/rollback protection for live threat feeds, DNS-tunnel &amp; tracker shielding, seamless 16-MiB evidence rollover, and 16-KiB page compatibility.</string>
     <string name="update_experience_security_check">Security refresh</string>
     <string name="update_experience_ready">Ready to synchronize current Threat Intelligence and activate protection.</string>
     <string name="update_experience_sync_progress" tools:ignore="PluralsCandidate">Updating Threat Intelligence · %1$d/%2$d sources processed</string>
@@ -1163,4 +1263,123 @@ Validates loaded ThreatIndex → ROUTE_BLOCK match → route coverage → GDTI s
     <string name="notif_card_badge_clean">GEDEFENSE · GUARDED</string>
     <string name="notif_card_badge_alert">GEDEFENSE · ALERT</string>
     <string name="notif_card_metrics" tools:ignore="PluralsCandidate">%1$d active flows · %2$d blocked</string>
+    <!-- MP-8 pre-install APK inspector (values) -->
+    <string name="preinstall_title">Pre-Install Inspector</string>
+    <string name="preinstall_subtitle">Review an APK before it reaches the installer</string>
+    <string name="preinstall_pick">Select APK</string>
+    <string name="preinstall_pick_other">Select another APK</string>
+    <string name="preinstall_retry">Inspect again</string>
+    <string name="preinstall_cancel">Cancel inspection</string>
+    <string name="preinstall_cancelled">Inspection cancelled. No file was kept.</string>
+    <string name="preinstall_scanning">Inspecting APK</string>
+    <string name="preinstall_stage_read">Reading the file into bounded app cache…</string>
+    <string name="preinstall_stage_metadata">Reading package metadata and signer certificates…</string>
+    <string name="preinstall_stage_policy">Evaluating findings…</string>
+    <string name="preinstall_idle_title">No APK selected</string>
+    <string name="preinstall_idle_body">Open an APK with GeDefense from a file manager, or select one here. The inspector reads the file locally, reports findings and never installs anything.</string>
+    <string name="preinstall_unknown_apk">Unknown APK</string>
+    <string name="preinstall_hero_meta">%1$s · %2$s</string>
+    <string name="preinstall_verdict_count" tools:ignore="PluralsCandidate">Findings: %1$d</string>
+    <string name="preinstall_verdict_clear">No actionable findings</string>
+    <string name="preinstall_verdict_review">Review recommended</string>
+    <string name="preinstall_verdict_high">High risk</string>
+    <string name="preinstall_verdict_critical">Critical risk</string>
+    <string name="preinstall_verdict_info">Informational</string>
+    <string name="preinstall_sev_info">Info</string>
+    <string name="preinstall_sev_review">Review</string>
+    <string name="preinstall_sev_high">High</string>
+    <string name="preinstall_sev_critical">Critical</string>
+    <string name="preinstall_findings_title" tools:ignore="PluralsCandidate">Findings: %1$d</string>
+    <string name="preinstall_clean_title">No actionable findings</string>
+    <string name="preinstall_clean_body">The static metadata review found no policy findings. That is not proof of trustworthiness and not a substitute for a full security review.</string>
+    <string name="preinstall_facts_title">Package facts</string>
+    <string name="preinstall_meta_package">Package</string>
+    <string name="preinstall_meta_size">Size</string>
+    <string name="preinstall_meta_target_sdk">targetSdk</string>
+    <string name="preinstall_meta_debuggable">Debuggable</string>
+    <string name="preinstall_meta_installed">Installed</string>
+    <string name="preinstall_meta_signer">Signer SHA-256</string>
+    <string name="preinstall_meta_file_hash">APK SHA-256</string>
+    <string name="preinstall_meta_install_source">Install source</string>
+    <string name="preinstall_meta_delivered_by">Delivered by</string>
+    <string name="preinstall_meta_uri_source">URI authority</string>
+    <string name="preinstall_value_yes">Yes</string>
+    <string name="preinstall_value_no">No</string>
+    <string name="preinstall_value_unknown">Unknown</string>
+    <string name="preinstall_installed_version">Installed version %1$s</string>
+    <string name="preinstall_not_installed">Not installed</string>
+    <string name="preinstall_permissions_title" tools:ignore="PluralsCandidate">Declared permissions: %1$d</string>
+    <string name="preinstall_permissions_none">No permissions declared.</string>
+    <string name="preinstall_permissions_more" tools:ignore="PluralsCandidate">+%1$d more</string>
+    <string name="preinstall_notes_title">Limits of this review</string>
+    <string name="preinstall_note_no_install">This screen never installs or starts an installation. Installation stays a separate system decision.</string>
+    <string name="preinstall_note_static">Static metadata review only: no cryptographic APK signature verification and no runtime behaviour analysis.</string>
+    <string name="preinstall_note_cache">The APK is read from a bounded private cache copy (max 256 MiB) that is deleted after the inspection.</string>
+    <string name="preinstall_error_title">Inspection not possible</string>
+    <string name="preinstall_error_uri">The source is not a valid content:// URI.</string>
+    <string name="preinstall_error_scheme">Only content:// sources are accepted. file:// and other schemes are blocked.</string>
+    <string name="preinstall_error_traversal">The source contains path traversal sequences.</string>
+    <string name="preinstall_error_malformed">The source is syntactically invalid (length, characters or escapes).</string>
+    <string name="preinstall_error_authority">The source has no valid URI authority.</string>
+    <string name="preinstall_error_mime">The content is not an Android package (MIME: %1$s).</string>
+    <string name="preinstall_error_size">The file exceeds the 256 MiB limit.</string>
+    <string name="preinstall_error_empty">The file is empty.</string>
+    <string name="preinstall_error_not_apk">The file is not a valid APK archive (AndroidManifest.xml is missing).</string>
+    <string name="preinstall_error_archive">The archive is damaged or unreadable.</string>
+    <string name="preinstall_error_archive_limits">The archive declares more structure than this bounded inspection accepts.</string>
+    <string name="preinstall_error_metadata">Package metadata could not be read.</string>
+    <string name="preinstall_error_io">The file could not be read.</string>
+    <string name="preinstall_error_access">Access to the source was denied.</string>
+    <string name="preinstall_error_picker">No system document picker is available.</string>
+    <string name="preinstall_error_unexpected">Unexpected inspection error.</string>
+    <string name="preinstall_error_busy">Another inspection is still finishing. Try again in a moment.</string>
+    <string name="preinstall_finding_unmapped">%1$s: %2$s</string>
+    <string name="preinstall_finding_apk_package_name_invalid">The declared package name is not a valid Android package name.</string>
+    <string name="preinstall_finding_apk_package_name_case_collision">The package name matches an installed package except for letter case.</string>
+    <string name="preinstall_finding_apk_package_name_collision">The package is already installed; an install would follow the replacement path.</string>
+    <string name="preinstall_finding_apk_signer_missing">No usable signer certificate could be read.</string>
+    <string name="preinstall_finding_apk_signer_changed">The signer differs from the installed package signer.</string>
+    <string name="preinstall_finding_apk_signer_baseline_missing">The installed signer baseline is unavailable; signer continuity cannot be verified.</string>
+    <string name="preinstall_finding_apk_installer_unknown">No installer source is known for this APK.</string>
+    <string name="preinstall_finding_apk_installer_third_party">The APK originates from an arbitrary third-party application.</string>
+    <string name="preinstall_finding_apk_installer_sideload">The APK is delivered through the system installer or adb flow.</string>
+    <string name="preinstall_finding_apk_accessibility_overlay">Accessibility service combined with overlay window control.</string>
+    <string name="preinstall_finding_apk_accessibility_sms">Accessibility service combined with SMS access.</string>
+    <string name="preinstall_finding_apk_device_admin_ui_control">Device administrator combined with accessibility or overlay control.</string>
+    <string name="preinstall_finding_apk_accessibility_install">Accessibility service combined with package installation.</string>
+    <string name="preinstall_finding_apk_overlay_install">Overlay window control combined with package installation.</string>
+    <string name="preinstall_finding_apk_sms_network">SMS access combined with network access.</string>
+    <string name="preinstall_finding_apk_surveillance_stack">Camera, microphone and location permissions declared together.</string>
+    <string name="preinstall_finding_apk_debuggable">The APK is flagged debuggable.</string>
+    <string name="preinstall_finding_apk_target_sdk_unknown">targetSdkVersion is missing or unreadable.</string>
+    <string name="preinstall_finding_apk_target_sdk_old">targetSdk is below the supported baseline (%1$d).</string>
+    <string name="titan_permit_title">Quarantine / Permit</string>
+    <string name="titan_permit_body">Operator review of packages that GeDefense currently quarantines. A PermitV1 is review authority only: it never releases a quarantine, never suppresses MALWARE.* or XDR.SELF_TAMPER signals, and every release still requires an explicit confirmation and multi-family SBC corroboration.</string>
+    <string name="titan_permit_empty">No package is currently quarantined.</string>
+    <string name="titan_permit_truncated" tools:ignore="PluralsCandidate">Only the first %1$d quarantined packages are shown.</string>
+    <string name="titan_permit_metrics">SBC families: %1$d · score %2$d</string>
+    <string name="titan_permit_provenance">Provenance: %1$s</string>
+    <string name="titan_permit_provenance_none">Provenance: no findings</string>
+    <string name="titan_permit_rules">XDR rules: %1$s</string>
+    <string name="titan_permit_rules_none">XDR rules: none observed</string>
+    <string name="titan_permit_digest">Inspected binary: %1$s</string>
+    <string name="titan_permit_digest_none">Inspected binary: no digest available</string>
+    <string name="titan_permit_pill_required">PERMIT REQUIRED</string>
+    <string name="titan_permit_pill_blocked">PERMIT CANNOT RELEASE</string>
+    <string name="titan_permit_pill_incomplete">SBC INCOMPLETE</string>
+    <string name="titan_permit_pill_active">PERMIT %1$s</string>
+    <string name="titan_permit_issue">Issue permit</string>
+    <string name="titan_permit_release">Release</string>
+    <string name="titan_permit_issue_title">Issue install permit</string>
+    <string name="titan_permit_issue_body">Package: %1$s\n\nSelect the permit decision and, optionally, bind it to the inspected binary digest. Binding is enforced on release: a different binary makes the permit invalid.</string>
+    <string name="titan_permit_ttl_authorized">AUTHORIZED · 30 days</string>
+    <string name="titan_permit_ttl_tolerated">TOLERATED · 24 hours</string>
+    <string name="titan_permit_digest_label">Binary digest (optional)</string>
+    <string name="titan_permit_digest_hint">SHA-256 of the inspected APK set</string>
+    <string name="titan_permit_digest_invalid" tools:ignore="TypographyDashes">Digest must be 16-128 characters from A-Z a-z 0-9 : _ / + = . -</string>
+    <string name="titan_permit_issue_confirm">Issue %1$s for %2$s?\n\nThe permit does not release the quarantine and cannot suppress MALWARE.* or XDR.SELF_TAMPER signals.</string>
+    <string name="titan_permit_release_confirm">Release quarantine for %1$s?\n\nThis requires a valid permit plus multi-family SBC corroboration. The engine reports the raw decision code.</string>
+    <string name="titan_permit_outcome_issued">Permit issued: %1$s</string>
+    <string name="titan_permit_outcome_denied">Release denied: %1$s</string>
+    <string name="titan_permit_no_broker">Permit broker unavailable; no permit can be issued.</string>
 </resources>

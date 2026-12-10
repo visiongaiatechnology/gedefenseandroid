@@ -8,18 +8,28 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import de.visiongaia.gedefense.mobile.core.PrivacyProfile
 
 // STATUS: DIAMANT VGT SUPREME
 class PrivacyActivity : Activity() {
     private lateinit var runtime: AppRuntime
+    private lateinit var privacyDecisionCounts: TextView
+    private lateinit var encryptedDnsCounts: TextView
+    private lateinit var conservativeHint: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         VgtWindowInsets.configureSystemBars(window)
         runtime = RuntimeActivityEntry.requireReady(this) ?: return
         setContentView(buildUi())
+        refreshPrivacyCounts()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::runtime.isInitialized && ::privacyDecisionCounts.isInitialized) refreshPrivacyCounts()
     }
 
     private fun buildUi(): View {
@@ -122,6 +132,20 @@ class PrivacyActivity : Activity() {
                 setPadding(0, dp(7), 0, 0)
                 setLineSpacing(dp(2).toFloat(), 1f)
             })
+            privacyDecisionCounts = GeDefenseUi.textView(this@PrivacyActivity, "", 9.6f, GeDefenseUi.textMuted).apply {
+                setPadding(0, dp(10), 0, 0)
+            }
+            addView(privacyDecisionCounts)
+            encryptedDnsCounts = GeDefenseUi.textView(this@PrivacyActivity, "", 9.6f, GeDefenseUi.textMuted).apply {
+                setPadding(0, dp(4), 0, 0)
+            }
+            addView(encryptedDnsCounts)
+            conservativeHint = GeDefenseUi.textView(this@PrivacyActivity, "", 9.6f, GeDefenseUi.gold, bold = true).apply {
+                setPadding(0, dp(7), 0, 0)
+                setLineSpacing(dp(2).toFloat(), 1f)
+                visibility = View.GONE
+            }
+            addView(conservativeHint)
             addView(GeDefenseUi.actionButton(
                 this@PrivacyActivity,
                 getString(R.string.privacy_telemetry_profile_conservative),
@@ -146,6 +170,31 @@ class PrivacyActivity : Activity() {
                 setPadding(0, dp(10), 0, 0)
             })
         }, FrameLayout.LayoutParams(-1, -2))
+    }
+
+    private fun refreshPrivacyCounts() {
+        val flow = try { runtime.fullFlowAnalytics.snapshot() } catch (_: RuntimeException) {
+            return
+        }
+        privacyDecisionCounts.text = getString(
+            R.string.privacy_decision_counts,
+            flow.privacyObserved,
+            flow.privacyBlocked,
+        )
+        encryptedDnsCounts.text = getString(
+            R.string.privacy_encrypted_dns_counts,
+            flow.encryptedDnsObserved,
+            flow.encryptedDnsBlocked,
+        )
+        val showHint = runtime.state.privacyProfile() == PrivacyProfile.CONSERVATIVE &&
+            flow.encryptedDnsObserved > 0L
+        conservativeHint.visibility = if (showHint) View.VISIBLE else View.GONE
+        if (showHint) {
+            conservativeHint.text = getString(
+                R.string.privacy_private_dns_conservative_hint,
+                flow.encryptedDnsObserved,
+            )
+        }
     }
 
     private fun setPrivacyProfile(profile: PrivacyProfile) {

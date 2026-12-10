@@ -8,6 +8,7 @@ enum class BehaviorAnomalyType {
     NEW_DESTINATION_BURST,
     NEW_COUNTRY,
     OFF_HOURS_ACTIVITY,
+    MALICIOUS_TELEMETRY,
 }
 
 data class BehaviorProfile(

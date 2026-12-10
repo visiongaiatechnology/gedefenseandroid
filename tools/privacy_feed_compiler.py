@@ -17,8 +17,14 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 MAX_PARSER_RULES = 8192
-ALLOWED_LICENSES = {'MIT', 'Apache-2.0', 'MPL-2.0', 'LGPL-3.0', 'GPL-3.0', 'REFERENCE'}
-FORBIDDEN_LICENSE_TOKENS = ('CC-BY-NC', 'CC BY-NC', 'PROPRIETARY', 'ODBL', 'AGPL', 'MCRAE', 'UNKNOWN')
+CORE_LICENSES = {'MIT', 'Apache-2.0', 'MPL-2.0', 'REFERENCE'}
+FEED_LICENSES = CORE_LICENSES | {'LGPL-3.0', 'GPL-3.0'}
+# A token anywhere in the license id is enough to reject it. BSL/BUSL/PolyForm are source-available
+# but not open-source licenses and must never enter a bundled or signed feed by accident.
+FORBIDDEN_LICENSE_TOKENS = (
+    'CC-BY-NC', 'CC BY-NC', 'BSL', 'BUSL', 'POLYFORM', 'PROPRIETARY',
+    'ODBL', 'AGPL', 'MCRAE', 'UNKNOWN',
+)
 VALID_CATEGORIES = {
     'ADS',
     'ANALYTICS',
@@ -100,15 +106,18 @@ def canonical_domain(raw: str) -> Optional[str]:
     return dom
 
 
-def check_license(license_id: str) -> None:
+def check_license(license_id: str, *, feed: bool = False) -> None:
     upper = license_id.upper()
     if any(tok in upper for tok in FORBIDDEN_LICENSE_TOKENS):
         raise ValueError(f'Forbidden license: {license_id}')
-    if license_id not in ALLOWED_LICENSES:
-        raise ValueError(f'License outside approved corridor: {license_id}')
+    permitted = FEED_LICENSES if feed else CORE_LICENSES
+    if license_id not in permitted:
+        raise ValueError(
+            f'License outside approved {"feed" if feed else "built-in core"} corridor: {license_id}'
+        )
 
 
-def load_tsv_rules(path: Path) -> List[Rule]:
+def load_tsv_rules(path: Path, *, core_only: bool = False) -> List[Rule]:
     rules: List[Rule] = []
     for line_no, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
         stripped = line.strip()
@@ -125,7 +134,7 @@ def load_tsv_rules(path: Path) -> List[Rule]:
             raise ValueError(f'{path}:{line_no}: invalid domain {dom!r}')
         if cat not in VALID_CATEGORIES:
             raise ValueError(f'{path}:{line_no}: invalid category {cat!r}')
-        check_license(lic)
+        check_license(lic, feed=not core_only)
         rules.append(Rule(
             rule_id=rid,
             domain=cdom,
@@ -143,7 +152,7 @@ def load_tsv_rules(path: Path) -> List[Rule]:
 
 
 def parse_upstream_feed(path: Path, source_id: str, license_id: str, category: str, source_url: str, observed_at: str) -> List[Rule]:
-    check_license(license_id)
+    check_license(license_id, feed=True)
     if category not in VALID_CATEGORIES or category in ESSENTIAL_CATEGORIES:
         raise ValueError(f'Invalid block feed category: {category}')
     out: List[Rule] = []
@@ -260,6 +269,18 @@ def run_self_test() -> None:
     merged = merge_and_collapse(base, upstream, max_rules=6000)
     domains = {r.domain for r in merged}
     assert domains == {'mtalk.google.com', 'tracker.example', 'beacon.bad.example'}, f'Unexpected collapse result: {domains}'
+    for forbidden in ('CC-BY-NC-4.0', 'BSL-1.1', 'BUSL-1.1', 'PolyForm-Noncommercial-1.0.0', 'AGPL-3.0'):
+        try:
+            check_license(forbidden, feed=True)
+        except ValueError:
+            continue
+        raise AssertionError(f'forbidden license accepted: {forbidden}')
+    try:
+        check_license('GPL-3.0')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('copyleft license accepted in built-in core corridor')
 
 
 def main() -> None:
@@ -269,6 +290,10 @@ def main() -> None:
     parser.add_argument('--upstream', action='append', default=[], help='source_id|license_id|category|source_url|file_path')
     parser.add_argument('--out', type=Path)
     parser.add_argument('--max-rules', type=int, default=6000)
+    parser.add_argument(
+        '--core-only', action='store_true',
+        help='enforce the MIT/Apache/MPL/REFERENCE built-in core corridor; rejects GPL/LGPL rows',
+    )
     args = parser.parse_args()
     if args.self_test:
         run_self_test()
@@ -276,7 +301,7 @@ def main() -> None:
         return
     if not args.base or not args.out:
         parser.error('--base and --out are required unless --self-test is set')
-    base = load_tsv_rules(args.base)
+    base = load_tsv_rules(args.base, core_only=args.core_only)
     today = str(date.today())
     upstream_rules: List[Rule] = []
     for spec in args.upstream:

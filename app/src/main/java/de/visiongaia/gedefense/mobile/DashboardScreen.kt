@@ -31,6 +31,7 @@ class DashboardScreen(
     private val feedsValue: TextView
     private val threatsValue: TextView
     private val activeFlowsValue: TextView
+    private val openedFlowsValue: TextView
     private val sessionBlockedValue: TextView
     private val destinationsValue: TextView
     private val destinationsLabel: TextView
@@ -164,6 +165,7 @@ class DashboardScreen(
 
         gap(rootLayout, GeDefenseUi.SPACING_CARD_GAP_DP)
         activeFlowsValue = GeDefenseUi.displayTextView(activity, "0", 18f)
+        openedFlowsValue = GeDefenseUi.displayTextView(activity, "0", 18f)
         sessionBlockedValue = GeDefenseUi.displayTextView(activity, "0", 18f)
         destinationsValue = GeDefenseUi.displayTextView(activity, "0", 18f)
         destinationsLabel = GeDefenseUi.textView(activity, activity.getString(R.string.ui_threat_targets), 9.2f, GeDefenseUi.textMuted).apply { setPadding(0, dp(4), 0, 0) }
@@ -264,6 +266,7 @@ class DashboardScreen(
         threatsValue.text = snapshot.blockedPackets.toString()
 
         activeFlowsValue.text = snapshot.activeFlows.toString()
+        openedFlowsValue.text = snapshot.openedFlows.toString()
         sessionBlockedValue.text = snapshot.blockedPackets.toString()
         destinationsLabel.text = activity.getString(if (fullFlow) R.string.ui_unique_destinations else R.string.ui_threat_targets)
         destinationsValue.text = snapshot.uniqueDestinations.toString()
@@ -327,6 +330,10 @@ class DashboardScreen(
             row.addView(cards[i], LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = halfGap })
             cards.getOrNull(i + 1)?.let {
                 row.addView(it, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = halfGap })
+            } ?: run {
+                cards[i].layoutParams = LinearLayout.LayoutParams(-1, -2)
+                row.removeAllViews()
+                row.addView(cards[i], LinearLayout.LayoutParams(-1, -2))
             }
             root.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
                 if (i > 0) topMargin = cardGap
@@ -429,6 +436,7 @@ class DashboardScreen(
             gap(this, 14)
             addView(metricGrid(
                 xdrMetric(activeFlowsValue, activity.getString(R.string.ui_active_flows), GeDefenseUi.cyan),
+                xdrMetric(openedFlowsValue, activity.getString(R.string.ui_opened_flows), GeDefenseUi.green),
                 xdrMetric(sessionBlockedValue, activity.getString(R.string.ui_blocked_packets), GeDefenseUi.red),
                 xdrMetric(destinationsValue, destinationsLabel, GeDefenseUi.gold),
                 xdrMetric(appsValue, activity.getString(R.string.ui_apps_active), GeDefenseUi.green),

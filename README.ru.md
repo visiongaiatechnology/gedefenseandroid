@@ -3,8 +3,8 @@
 <p align="center"><strong>Локальная защита Android-устройств, сетевой трафик и XDR.</strong><br>Проект VisionGaiaTechnology для сред, где телеметрия безопасности должна оставаться на устройстве.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.ru.md"><strong>Русский</strong></a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-0.31.0-D8A928?style=flat-square" />
-<img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-62-64748B?style=flat-square" />
+<img alt="Version" src="https://img.shields.io/badge/version-1.0.2-D8A928?style=flat-square" />
+<img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-83-64748B?style=flat-square" />
 <img alt="Android" src="https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-3DDC84?style=flat-square&logo=android&logoColor=white" />
 <img alt="Go" src="https://img.shields.io/badge/Go-1.26.8-00ADD8?style=flat-square&logo=go&logoColor=white" />
 <img alt="Privacy" src="https://img.shields.io/badge/privacy-local--first-06B6D4?style=flat-square" />
@@ -12,14 +12,13 @@
 </p>
 
 > [!TIP]
-> **Скачать актуальный релиз — `0.31.0` (`VC 62`, Android 10+):**
-> - **GitHub (прямая ссылка APK):** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v0.31.0/VGT_GeDefense_Mobile_0.31.0_VC62.apk) ([Описание релиза](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v0.31.0))
-> - **GitFlic (прямая ссылка APK):** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://api.gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release/310a9c4c-ba3a-4451-8a6a-2cde88fbd2fc/file/2dbe1f90-b7d5-4aa4-bbf7-578418a3b838) ([Релизы GitFlic](https://gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release))
-> - **APK SHA-256:** `3f25ccc5d1ece93952ed9263bf98c30ba9ac9a47f6c03e7c9784d6c619768445`
+> **Скачать актуальный релиз — `1.0.2` (`VC 83`, Android 10+):**
+> - **GitHub (прямая ссылка APK):** [`VGT_GeDefense_Mobile_1.0.2_VC83.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v1.0.2/VGT_GeDefense_Mobile_1.0.2_VC83.apk) ([Описание релиза](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v1.0.2))
+> - **APK SHA-256:** `3bc716cf524263c9bb59fd37f4e594f68b66db2632d3f92784b59e7ac1c662d7`
 
 > [!NOTE]
-> **Примечание по обновлению и установке версии 0.31.0 (`VC 62`):**
-> Устройства с установленной версией `0.28.0-beta1` (`VC 59`), `0.28.0-beta2` (`VC 60`) или `0.30.0` (`VC 61`) можно обновить напрямую поверх (ключ подписи идентичен). Чистая переустановка требуется только при обновлении со сборок до `0.28.0`.
+> **Примечание по обновлению и установке версии 1.0.2 (`VC 83`):**
+> Устройства с установленной верей `0.28.0-beta1` (`VC 59`) по `1.0.1` (`VC 82`) можно обновить напрямую поверх (ключ подписи идентичен). Чистая переустановка требуется только при обновлении со сборок до `0.28.0`.
 
 > [!IMPORTANT]
 > GeDefense Mobile сейчас является **публичной beta / pre-production security candidate**. Автоматические release-gates уже строгие, но поведение OEM, жизненный цикл VPN и пути обновления/миграции необходимо дополнительно проверять на реальных устройствах перед использованием в критичных средах.
@@ -122,6 +121,13 @@ bash tools/release-readiness.sh
 | 简体中文 | [`Master Architecture - ZH-CN`](docs/datasheets/GeDefense-Mobile-Master-Architecture-ZH-CN.pdf) |
 
 ## Последние изменения / Changelog
+
+### Версия 1.0.2 (VersionCode 83) — Shizuku Level-2 Active Defense, R8-исправление и комплекс Pre-Install / TITAN / TUF (с `0.31.0`)
+* **Мост Shizuku Level-2 и R8-исправление (`1.0.2` / VC 83):** В `proguard-rules.pro` сохранены `TitanShizukuUserService`, `BinderContainer`, `ITitanShizukuBridge*` и `moe.shizuku.server.**`; `GeDefenseApplication.onCreate()` защищена от запуска `AppRuntime` в процессе `:titan_shizuku` под UID 2000; исправлен `SIGPIPE` при чтении `dumpsys appops`, подключён `ensurePermission()` и добавлены активные функции без Device Owner (`am force-stop`, `pm suspend`/`disable-user`/`uninstall`, AppOps-блокировка камеры/микрофона/буфера, аудит шпионских прав с подачей в `SbcFamily.PERSIST`/`CRED`, усиление верификатора, Doze и Private DNS).
+* **TUF Feed Guard, S12 PriorityRing и GIEF (`1.0.0`–`1.0.1`):** Защита от отката/подмены фидов (`TufFeedGuard`) с CAS-откатом `ThreatIndex`, ограниченная диагностика `PriorityRing`, экспорт `gief/v1.0` и загрузчик `threat_iocs_v1.tsv` (честный статус `ABSENT` без сторонних фидов).
+* **Pre-Install APK-инспектор, офлайн-форензика и InstallGuard (`0.33.0`–`1.0.1`):** `PreInstallInspectorActivity` (SAF / `content://` проверка APK, подписей, DEX/ELF и полиглотов без автоустановки), парсер `bugreport.zip`/AndroidQF, `InstallGuard` (provenance), многосигнальная корреляция SBC (`PROV`/`EXEC`/`C2`) и подтверждение `PermitV1`.
+* **TITAN Device Owner и Witness (`0.31.1`–`1.0.1`):** Расширенный `TitanPolicyManager` (Always-On VPN lockdown, запрет 2G, USB data signaling, MTE, Common Criteria, камера/скриншоты/сенсоры/Accessibility, network/security logs — проверено в эмуляторе Android 15), `TitanWitnessCoordinator` (`ECDSA-P256-SHA256` + условный `ML-DSA-87`) и ротация 16-MiB журнала `EvidenceLedger` (`0.31.1`).
+* **Обновлённый экран после обновления (`1.0.2`):** Актуализированы описания возможностей в `UpdateExperienceActivity` на всех 4 языках (`en`, `de`, `ru`, `zh-CN`).
 
 ### Версия 0.31.0 (VersionCode 62) — Telemetry Shield (626 правил), `MALICIOUS_TELEMETRY` и защита от Retry-Storm
 * **База Privacy Intelligence (626 правил):** Расширение [`privacy_intelligence_v1.tsv`](app/src/main/assets/privacy_intelligence_v1.tsv) с 27 до 626 проверенных правил с **34 исключениями `ESSENTIAL_*`** (FCM Push, Captive Portal, Play Integrity, OTA/Cloud) и **19 проверенными bootstrap-доменами `ENCRYPTED_DNS`** (`CONSERVATIVE`: 262 блокировки, `BALANCED`: 417, `STRICT`: 584).

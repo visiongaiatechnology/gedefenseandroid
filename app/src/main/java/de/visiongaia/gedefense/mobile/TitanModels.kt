@@ -21,6 +21,10 @@ data class TitanSnapshot(
     val maxTimeToLockMillis: Long = 0L,
     val platformQueryOk: Boolean = true,
     val platformFailureReason: String? = null,
+    val networkLoggingEnabled: Boolean = false,
+    val securityLoggingEnabled: Boolean = false,
+    val commonCriteriaModeEnabled: Boolean = false,
+    val mtePolicyEnforced: Boolean = false,
 ) {
     val titanActive: Boolean get() = isDeviceOwner && adminActive
     val titanLightActive: Boolean get() = adminActive && !isDeviceOwner
@@ -32,6 +36,13 @@ data class TitanActionResult(
     val code: String,
     val detail: String = "",
     val changed: Boolean = false,
+)
+
+data class TitanLogResult(
+    val ok: Boolean,
+    val code: String,
+    val count: Int = 0,
+    val detail: String = "",
 )
 
 

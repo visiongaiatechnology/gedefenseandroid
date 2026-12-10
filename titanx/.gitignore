@@ -1,0 +1,6 @@
+# Build output of the standalone Titan X crate. Never commit binaries, object
+# files or Cargo registry artefacts.
+/target/
+# Local, uncommitted lab provisioning material (tokens, witness keys, configs).
+/.lab/
+*.rules.tmp

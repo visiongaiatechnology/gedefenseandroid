@@ -3,8 +3,8 @@
 <p align="center"><strong>本地优先的 Android 终端安全、网络防御与 XDR。</strong><br>由 VisionGaiaTechnology 构建，面向希望安全遥测尽可能留在设备本地的环境。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-0.31.0-D8A928?style=flat-square" />
-<img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-62-64748B?style=flat-square" />
+<img alt="Version" src="https://img.shields.io/badge/version-1.0.2-D8A928?style=flat-square" />
+<img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-83-64748B?style=flat-square" />
 <img alt="Android" src="https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-3DDC84?style=flat-square&logo=android&logoColor=white" />
 <img alt="Go" src="https://img.shields.io/badge/Go-1.26.8-00ADD8?style=flat-square&logo=go&logoColor=white" />
 <img alt="Privacy" src="https://img.shields.io/badge/privacy-local--first-06B6D4?style=flat-square" />
@@ -12,14 +12,13 @@
 </p>
 
 > [!TIP]
-> **下载最新版本 — `0.31.0`（`VC 62`，Android 10+）：**
-> - **GitHub APK 直接下载：** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v0.31.0/VGT_GeDefense_Mobile_0.31.0_VC62.apk)（[发布说明](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v0.31.0)）
-> - **GitFlic APK 直接下载：** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://api.gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release/310a9c4c-ba3a-4451-8a6a-2cde88fbd2fc/file/2dbe1f90-b7d5-4aa4-bbf7-578418a3b838)（[GitFlic 发布页](https://gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release)）
-> - **APK SHA-256：** `3f25ccc5d1ece93952ed9263bf98c30ba9ac9a47f6c03e7c9784d6c619768445`
+> **下载最新版本 — `1.0.2`（`VC 83`，Android 10+）：**
+> - **GitHub APK 直接下载：** [`VGT_GeDefense_Mobile_1.0.2_VC83.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v1.0.2/VGT_GeDefense_Mobile_1.0.2_VC83.apk)（[发布说明](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v1.0.2)）
+> - **APK SHA-256：** `3bc716cf524263c9bb59fd37f4e594f68b66db2632d3f92784b59e7ac1c662d7`
 
 > [!NOTE]
-> **0.31.0 (`VC 62`) 版本安装与更新说明：**
-> 已安装 `0.28.0-beta1` (`VC 59`)、`0.28.0-beta2` (`VC 60`) 或 `0.30.0` (`VC 61`) 的设备可直接覆盖升级（使用相同签名身份）。仅在 `0.28.0` 之前旧版本上才需先卸载后再全新安装。
+> **1.0.2 (`VC 83`) 版本安装与更新说明：**
+> 已安装 `0.28.0-beta1` (`VC 59`) 至 `1.0.1` (`VC 82`) 的设备可直接覆盖升级（使用相同签名身份）。仅在 `0.28.0` 之前旧版本上才需先卸载后再全新安装。
 
 > [!IMPORTANT]
 > GeDefense Mobile 目前属于**公开测试版 / 预生产安全候选版本**。自动化发布门槛已经非常严格，但在高风险生产环境部署之前，仍应在真实设备上验证 OEM 行为、VPN 生命周期以及更新/迁移路径。
@@ -121,9 +120,16 @@ bash tools/release-readiness.sh
 | Русский | [`Master Architecture - RU`](docs/datasheets/GeDefense-Mobile-Master-Architecture-RU.pdf) |
 | 简体中文 | [`Master Architecture - ZH-CN`](docs/datasheets/GeDefense-Mobile-Master-Architecture-ZH-CN.pdf) |
 
-> Dossier 记录 VC55 架构 baseline。当前源码版本为 **0.31.0 / VC62**，在持续完善内置 WireGuard 与全流量 XDR 的基础上，新增了离线 IPv4/IPv6 GeoIP 种子、626 条经过许可审计的 Telemetry Shield 规则集、`MALICIOUS_TELEMETRY` 高危拦截、RFC 2308 120 秒负缓存 SOA 防重试风暴，以及 19 条已验证的 `ENCRYPTED_DNS` 引导端点。当前实现状态应优先参考 `TOOLCHAINS.lock`、`SECURITY.md`、`CHANGELOG.md` 与源码。
+> Dossier 记录 VC55 架构 baseline。当前源码版本为 **1.0.2 / VC83**，在 `0.31.0` 基础上新增了 16-MiB `EvidenceLedger` 滚动、安装前 APK/离线取证审查、`InstallGuard` 与多家族 SBC 协同隔离、TITAN Device Owner 增强与 Witness 签名检查点、TUF 防回滚保护以及免 Root 的 Shizuku Level-2 主动防御。当前实现状态应优先参考 `TOOLCHAINS.lock`、`SECURITY.md`、`CHANGELOG.md` 与源码。
 
 ## 最新更新 / Changelog
+
+### 版本 1.0.2 (VersionCode 83) — Shizuku Level-2 主动防御、R8 修复与完整安全套件（自 `0.31.0` 起）
+* **Shizuku Level-2 桥接与 R8 修复（`1.0.2` / VC 83）：** 在 `proguard-rules.pro` 保留 `TitanShizukuUserService`、`BinderContainer`、`ITitanShizukuBridge*` 与 `moe.shizuku.server.**`；防护 `GeDefenseApplication.onCreate()` 不在 `:titan_shizuku` Shell 进程初始化；修复 `dumpsys appops` 超长输出 `SIGPIPE`；接入 `ensurePermission()` 与免 Device Owner 系统级隔离（`am force-stop`、`pm suspend`/`disable-user`/`uninstall`、AppOps 传感器/剪贴板封锁、间谍软件审计并接入 `SbcFamily.PERSIST`/`CRED`、Doze 保活与加密 Private DNS）。
+* **TUF 订阅防护、S12 PriorityRing 与 GIEF（`1.0.0`–`1.0.1`）：** 新增 `TufFeedGuard` 防回滚与 CAS 回退保护、`PriorityRing` 分级诊断、`gief/v1.0` 态势导出与 `threat_iocs_v1.tsv` 边界加载器（未内置第三方数据源时诚实显示 `ABSENT`）。
+* **安装前 APK 检测、离线取证与 InstallGuard（`0.33.0`–`1.0.1`）：** 新增 `PreInstallInspectorActivity`（SAF / `content://` APK 签名、DEX/ELF 与多态载荷本地审查）、受限 `bugreport.zip`/AndroidQF 解析器、`InstallGuard` 来源追踪与 `PermitV1` 隔离释放流程。
+* **TITAN Device Owner 与 Witness 检查点（`0.31.1`–`1.0.1`）：** 扩展 `TitanPolicyManager`（Always-On VPN 锁定、禁用 2G、USB 数据开关、MTE、Common Criteria、相机/截屏/无障碍控制与网络/安全日志，已在 Android 15 模拟器实测验证）、`TitanWitnessCoordinator`（`ECDSA-P256-SHA256` 与可选 `ML-DSA-87`）及 16-MiB `EvidenceLedger` 滚动（`0.31.1`）。
+* **更新提示页面焕新（`1.0.2`）：** 同步更新四语言（`en`、`de`、`ru`、`zh-CN`）的 `UpdateExperienceActivity` 新版本说明。
 
 ### 版本 0.31.0 (VersionCode 62) — 626 条规则 Telemetry Shield、恶意遥测拦截与防重试风暴
 * **Privacy Intelligence 扩展至 626 条规则：** [`privacy_intelligence_v1.tsv`](app/src/main/assets/privacy_intelligence_v1.tsv) 由 27 条扩充至 626 条经过开源许可核验的规则，涵盖 **34 条 `ESSENTIAL_*` 关键保护放行**（FCM Push、Captive Portal、Play Integrity、OEM OTA/云服务）及 **19 条已验证 `ENCRYPTED_DNS` 引导端点**（`CONSERVATIVE` 拦截 262 条，`BALANCED` 417 条，`STRICT` 584 条）。

@@ -2,18 +2,18 @@
   "bomFormat": "CycloneDX",
   "components": [
     {
-      "bom-ref": "pkg:generic/visiongaia/gedefense-core@0.31.0",
+      "bom-ref": "pkg:generic/visiongaia/gedefense-core@1.0.2",
       "name": "GeDefense Core",
-      "purl": "pkg:generic/visiongaia/gedefense-core@0.31.0",
+      "purl": "pkg:generic/visiongaia/gedefense-core@1.0.2",
       "type": "library",
-      "version": "0.31.0"
+      "version": "1.0.2"
     },
     {
-      "bom-ref": "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@0.31.0",
+      "bom-ref": "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@1.0.2",
       "name": "GaiaNet V2 Android Helper",
-      "purl": "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@0.31.0",
+      "purl": "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@1.0.2",
       "type": "application",
-      "version": "0.31.0"
+      "version": "1.0.2"
     },
     {
       "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@1.9.24",
@@ -145,17 +145,17 @@
   "dependencies": [
     {
       "dependsOn": [
-        "pkg:generic/visiongaia/gedefense-core@0.31.0",
-        "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@0.31.0",
+        "pkg:generic/visiongaia/gedefense-core@1.0.2",
+        "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@1.0.2",
         "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@1.9.24",
         "pkg:maven/com.journeyapps/zxing-android-embedded@4.3.0",
         "pkg:maven/com.google.zxing/core@3.5.3"
       ],
-      "ref": "pkg:generic/visiongaia/gedefense-mobile@0.31.0"
+      "ref": "pkg:generic/visiongaia/gedefense-mobile@1.0.2"
     },
     {
       "dependsOn": [],
-      "ref": "pkg:generic/visiongaia/gedefense-core@0.31.0"
+      "ref": "pkg:generic/visiongaia/gedefense-core@1.0.2"
     },
     {
       "dependsOn": [
@@ -166,7 +166,7 @@
         "pkg:golang/golang.org/x/term@v0.31.0",
         "pkg:golang/golang.org/x/text@v0.24.0"
       ],
-      "ref": "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@0.31.0"
+      "ref": "pkg:golang/visiongaia.dev/gedefense/mobile/netstack@1.0.2"
     },
     {
       "dependsOn": [],
@@ -209,16 +209,16 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "pkg:generic/visiongaia/gedefense-mobile@0.31.0",
+      "bom-ref": "pkg:generic/visiongaia/gedefense-mobile@1.0.2",
       "name": "VGT GeDefense Mobile",
-      "purl": "pkg:generic/visiongaia/gedefense-mobile@0.31.0",
+      "purl": "pkg:generic/visiongaia/gedefense-mobile@1.0.2",
       "type": "application",
-      "version": "0.31.0"
+      "version": "1.0.2"
     },
     "properties": [
       {
         "name": "visiongaia:versionCode",
-        "value": "62"
+        "value": "83"
       },
       {
         "name": "visiongaia:compileSdk",
@@ -288,7 +288,7 @@
       ]
     }
   },
-  "serialNumber": "urn:uuid:3bb46eab-64f2-5da7-a2fb-8368d628a4e3",
+  "serialNumber": "urn:uuid:09241f52-18ce-5dfe-bf12-3776e24af40f",
   "specVersion": "1.6",
   "version": 1
 }

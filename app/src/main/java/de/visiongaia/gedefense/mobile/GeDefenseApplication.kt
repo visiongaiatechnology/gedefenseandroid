@@ -13,6 +13,12 @@ class GeDefenseApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val isPrivilegedBridgeProcess =
+            android.os.Process.myUid() != applicationInfo.uid ||
+                getProcessName().endsWith(":titan_shizuku")
+        if (isPrivilegedBridgeProcess) {
+            return
+        }
         TitanVisualMode.refresh(this)
         AppRuntime.initializeAsync(this)
         try {

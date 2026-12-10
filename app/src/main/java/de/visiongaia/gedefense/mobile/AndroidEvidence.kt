@@ -4,6 +4,7 @@ import android.content.Context
 import de.visiongaia.gedefense.mobile.core.EvidenceLedger
 import de.visiongaia.gedefense.mobile.core.EvidencePayloadProtector
 import de.visiongaia.gedefense.mobile.core.EvidenceStore
+import de.visiongaia.gedefense.mobile.core.LedgerHealth
 import de.visiongaia.gedefense.mobile.core.UnavailableEvidenceStore
 import java.io.File
 import java.io.FileOutputStream
@@ -17,6 +18,7 @@ object AndroidEvidence {
     data class BootstrapResult(
         val store: EvidenceStore,
         val failureCode: String?,
+        val health: LedgerHealth? = null,
     )
 
     private val LEGACY_HMAC_ALIASES = listOf(
@@ -25,6 +27,9 @@ object AndroidEvidence {
     )
     private const val VAULT_SCHEMA = 1
     private const val MAX_EVENT_PLAINTEXT_BYTES = 12 * 1024
+    // The active segment is hard-bounded; EvidenceLedger performs a verified signature-anchored
+    // rollover into a retained archive before this ceiling can block the next append.
+    private const val MAX_LEDGER_BYTES = 16L shl 20
 
     fun bootstrap(context: Context): BootstrapResult {
         val preflightFailure = SecureTelemetryVault.preflightHotPath(VaultDomain.EVIDENCE)
@@ -41,7 +46,8 @@ object AndroidEvidence {
             return BootstrapResult(UnavailableEvidenceStore(code), code)
         }
         return try {
-            BootstrapResult(create(context), null)
+            val created = create(context)
+            BootstrapResult(created.first, null, created.second)
         } catch (error: Exception) {
             val code = VaultStartupFailure.code("evidence", error)
             VaultStartupFailure.report("evidence", code, error)
@@ -49,7 +55,7 @@ object AndroidEvidence {
         }
     }
 
-    private fun create(context: Context): EvidenceLedger {
+    private fun create(context: Context): Pair<EvidenceLedger, LedgerHealth> {
         val appContext = context.applicationContext
         val target = migrateToNoBackup(appContext)
         val protector = object : EvidencePayloadProtector {
@@ -75,28 +81,36 @@ object AndroidEvidence {
         // subkeys are then used in memory for high-frequency journaling. Historical HMAC aliases
         // remain read-only migration material and are never regenerated.
         val activeKey = SecureTelemetryVault.hotPathHmacKey(VaultDomain.EVIDENCE)
-        val activeLedger = EvidenceLedger(target, activeKey, 16L shl 20, protector)
-        if (!target.exists() || target.length() == 0L) return activeLedger
+        val activeLedger = EvidenceLedger(target, activeKey, MAX_LEDGER_BYTES, protector)
+        val activeHealth = try { activeLedger.open() } catch (_: Exception) { null }
+        if (activeHealth?.ok == true) return activeLedger to activeHealth
+        if (!target.exists() || target.length() == 0L) {
+            return activeLedger to (activeHealth ?: LedgerHealth(false, 0L, "evidence_open_failure"))
+        }
 
-        val activeHealth = try { activeLedger.verify() } catch (_: Exception) { null }
-        if (activeHealth?.ok == true) return activeLedger
         for (version in (VaultDomain.EVIDENCE.activeKeyVersion - 1) downTo VaultDomain.EVIDENCE.wrappedKeyVersion) {
             val legacyKey = SecureTelemetryVault.historicalHotPathHmacKey(VaultDomain.EVIDENCE, version) ?: continue
-            val legacyLedger = EvidenceLedger(target, legacyKey, 16L shl 20, protector)
+            val legacyLedger = EvidenceLedger(target, legacyKey, MAX_LEDGER_BYTES, protector)
             val legacyHealth = try { legacyLedger.verify() } catch (_: Exception) { null }
             if (legacyHealth?.ok != true) continue
             val rotated = legacyLedger.rotateAuthenticationKey(activeKey)
-            if (rotated.ok) return EvidenceLedger(target, activeKey, 16L shl 20, protector)
+            if (rotated.ok) {
+                val rotatedLedger = EvidenceLedger(target, activeKey, MAX_LEDGER_BYTES, protector)
+                return rotatedLedger to rotatedLedger.open()
+            }
         }
         for (alias in LEGACY_HMAC_ALIASES) {
             val legacyKey = AndroidSecrets.secretKeyIfPresent(alias) ?: continue
-            val legacyLedger = EvidenceLedger(target, legacyKey, 16L shl 20, protector)
+            val legacyLedger = EvidenceLedger(target, legacyKey, MAX_LEDGER_BYTES, protector)
             val legacyHealth = try { legacyLedger.verify() } catch (_: Exception) { null }
             if (legacyHealth?.ok != true) continue
             val rotated = legacyLedger.rotateAuthenticationKey(activeKey)
-            if (rotated.ok) return EvidenceLedger(target, activeKey, 16L shl 20, protector)
+            if (rotated.ok) {
+                val rotatedLedger = EvidenceLedger(target, activeKey, MAX_LEDGER_BYTES, protector)
+                return rotatedLedger to rotatedLedger.open()
+            }
         }
-        return activeLedger
+        return activeLedger to (activeHealth ?: LedgerHealth(false, 0L, "evidence_open_failure"))
     }
 
     private fun evidenceBinding(sequence: Long, atMillis: Long): String = "record/$sequence/$atMillis"

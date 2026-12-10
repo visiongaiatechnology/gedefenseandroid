@@ -1,7 +1,6 @@
 package de.visiongaia.gedefense.mobile
 
 import android.os.Bundle
-import android.view.WindowManager
 import com.journeyapps.barcodescanner.CaptureActivity
 
 /**
@@ -13,7 +12,7 @@ import com.journeyapps.barcodescanner.CaptureActivity
  */
 class WireGuardQrScannerActivity : CaptureActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(savedInstanceState)
+        VgtWindowInsets.secureWindow(window)
     }
 }

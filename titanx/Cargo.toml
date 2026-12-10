@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# GeDefense Mobile — Titan X opt-in lab daemon.
+# Deliberately dependency-free: zero crates, std only. No network, no build scripts,
+# no proc macros. `cargo build --offline` must always succeed.
+
+[package]
+name = "gedefense-titanx-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+license = "AGPL-3.0-only"
+description = "GeDefense Titan X opt-in lab daemon (aarch64-linux-android, std-only, default-disabled)"
+repository = "https://github.com/visiongaiatechnology/gedefense"
+keywords = ["gedefense", "android", "lab", "root", "opt-in"]
+categories = ["command-line-utilities"]
+build = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+# Explicit standalone crate: the surrounding Android tree is a Gradle project,
+# not a Cargo workspace.
+[workspace]
+
+[lib]
+name = "gedefense_titanx_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "gedefense-titanx-core"
+path = "src/main.rs"
+
+[dependencies]
+# Intentionally empty. The module is std-only; see README.md "Dependency policy".
+# `libc` is NOT used: the few required bionic calls are declared directly as
+# `unsafe extern "C"` FFI in `src/platform.rs` so that no crate registry access
+# is ever needed to build the lab daemon.
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+overflow-checks = true
+
+[profile.dev]
+overflow-checks = true

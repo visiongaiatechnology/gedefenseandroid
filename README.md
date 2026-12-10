@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.31.0-D8A928?style=flat-square" />
-  <img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-62-64748B?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.2-D8A928?style=flat-square" />
+  <img alt="VersionCode" src="https://img.shields.io/badge/VersionCode-83-64748B?style=flat-square" />
   <img alt="Android" src="https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-3DDC84?style=flat-square&logo=android&logoColor=white" />
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?style=flat-square&logo=kotlin&logoColor=white" />
   <img alt="Go" src="https://img.shields.io/badge/Go-1.26.8-00ADD8?style=flat-square&logo=go&logoColor=white" />
@@ -30,14 +30,13 @@
 </p>
 
 > [!TIP]
-> **Download Latest Release — `0.31.0` (`VC 62`, Android 10+):**
-> - **GitHub Direct APK:** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v0.31.0/VGT_GeDefense_Mobile_0.31.0_VC62.apk) ([Release Notes](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v0.31.0))
-> - **GitFlic Direct APK:** [`VGT_GeDefense_Mobile_0.31.0_VC62.apk`](https://api.gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release/310a9c4c-ba3a-4451-8a6a-2cde88fbd2fc/file/2dbe1f90-b7d5-4aa4-bbf7-578418a3b838) ([GitFlic Releases](https://gitflic.ru/project/visiongaiatechnology/gedefense-mobile/release))
-> - **APK SHA-256:** `3f25ccc5d1ece93952ed9263bf98c30ba9ac9a47f6c03e7c9784d6c619768445`
+> **Download Latest Release — `1.0.2` (`VC 83`, Android 10+):**
+> - **GitHub Direct APK:** [`VGT_GeDefense_Mobile_1.0.2_VC83.apk`](https://github.com/visiongaiatechnology/gedefenseandroid/releases/download/v1.0.2/VGT_GeDefense_Mobile_1.0.2_VC83.apk) ([Release Notes](https://github.com/visiongaiatechnology/gedefenseandroid/releases/tag/v1.0.2))
+> - **APK SHA-256:** `3bc716cf524263c9bb59fd37f4e594f68b66db2632d3f92784b59e7ac1c662d7`
 
 > [!NOTE]
-> **Installation & Update Notice for Version 0.31.0 (`VC 62`):**
-> Devices already running `0.28.0-beta1` (`VC 59`), `0.28.0-beta2` (`VC 60`) or `0.30.0` (`VC 61`) can update directly in-place (`0.31.0` uses the same signing identity). Only pre-`0.28.0` installations require a clean uninstall/reinstall first due to the key migration in `0.28.0-beta1`.
+> **Installation & Update Notice for Version 1.0.2 (`VC 83`):**
+> Devices already running `0.28.0-beta1` (`VC 59`) through `1.0.1` (`VC 82`) can update directly in-place (`1.0.2` uses the same signing identity). Only pre-`0.28.0` installations require a clean uninstall/reinstall first due to the key migration in `0.28.0-beta1`.
 
 > [!IMPORTANT]
 > GeDefense Mobile is currently a **public-beta / pre-production security candidate**. The release gates are extensive, but OEM behavior, VPN lifecycle details and update/migration paths must still be validated on real devices before high-risk production deployment.
@@ -181,6 +180,13 @@ The original master dossier is German. Translated editions are provided for repo
 | 简体中文 | [`GeDefense Mobile - Master Architecture - ZH-CN`](docs/datasheets/GeDefense-Mobile-Master-Architecture-ZH-CN.pdf) |
 
 ## Recent Changes / Changelog
+
+### Version 1.0.2 (VersionCode 83) — Shizuku Level-2 Active Defense, R8 Release Fix & Pre-Install / TITAN / TUF Suite (Since `0.31.0`)
+* **Shizuku Level-2 Bridge & R8 Fix (`1.0.2` / VC 83):** Preserved `TitanShizukuUserService`, `BinderContainer`, `ITitanShizukuBridge*`, and `moe.shizuku.server.**` in `proguard-rules.pro`, guarded `GeDefenseApplication.onCreate()` against `:titan_shizuku` shell-UID startup, fixed oversized `dumpsys appops` `SIGPIPE` draining, wired on-demand `ensurePermission()`, and added non-Device-Owner OS containment (`am force-stop`, `pm suspend`/`disable-user`/`uninstall`, AppOps sensor/clipboard denial), spyware surface audits (`SbcFamily.PERSIST`/`CRED`), and OS/Doze/Private-DNS hardening via strict fixed argv allowlist.
+* **TUF Feed Guard, S12 PriorityRing & GIEF (`1.0.0`–`1.0.1`):** Added `TufFeedGuard` rollback/size/drop protection with CAS rollback on `ThreatIndex`, bounded `PriorityRing` diagnostics, `gief/v1.0` posture export, and bounded `threat_iocs_v1.tsv` loader (honest `ABSENT` state when no licensed feed asset is bundled).
+* **Pre-Install APK Inspector, Offline Forensics & InstallGuard (`0.33.0`–`1.0.1`):** Added `PreInstallInspectorActivity` (SAF / `content://` APK & polyglot/DEX/ELF inspection, zero auto-install), bounded `bugreport.zip`/AndroidQF offline parser, `InstallGuard` provenance tracking, multi-family SBC corroboration (`PROV`/`EXEC`/`C2`), and `PermitV1` quarantine release workflow.
+* **TITAN Device Owner & Witness Checkpoints (`0.31.1`–`1.0.1`):** Expanded `TitanPolicyManager` (Always-On VPN lockdown, 2G disable, USB data signaling, MTE, Common Criteria, camera/screen-capture/sensor/accessibility controls, network & security logging — verified live on Android 15 emulator), `TitanWitnessCoordinator` (`ECDSA-P256-SHA256` + conditional `ML-DSA-87` on Android 17+), and 16-MiB `EvidenceLedger` rollover (`0.31.1`).
+* **Refreshed Post-Update Experience (`1.0.2`):** Updated `UpdateExperienceActivity` release highlights across all 4 languages (`en`, `de`, `ru`, `zh-CN`).
 
 ### Version 0.31.0 (VersionCode 62) — Curated 626-Rule Telemetry Shield, Malicious Telemetry & Anti-Retry-Storm Protection
 * **Expanded 626-Rule Privacy Intelligence Core:** Upgraded [`privacy_intelligence_v1.tsv`](app/src/main/assets/privacy_intelligence_v1.tsv) from 27 to 626 license-audited rules covering OEM telemetry (Xiaomi/HyperOS, Samsung, Huawei, Oppo/ColorOS/HeyTap, Vivo, Motorola), analytics, ads, attribution, diagnostics/crash endpoints, **34 `ESSENTIAL_*` protection overrides** (FCM push, captive portal, Play Integrity, OEM OTA/cloud/IoT connectivity), and **19 verified `ENCRYPTED_DNS` bootstrap domains** (`CONSERVATIVE`: 262 active blocks, `BALANCED`: 417, `STRICT`: 584).

@@ -20,6 +20,7 @@ type engine struct {
 	packageGate *packageEgressGate
 	telemetry   *telemetry
 	writer      *tunWriter
+	refusal     *portUnreachableSender
 	tcp         *tcpManager
 	udp         *udpManager
 	fragments   *fragmentReassembler
@@ -56,10 +57,11 @@ func newEngine(tunFD, telemetryFD int, policy *threatPolicy, privacy *privacyPol
 	e := &engine{ctx: ctx, cancel: cancel, tun: tun, teleFile: tele, policy: policy, privacy: privacy, packageGate: packageGate, tunMTU: wireGuardMTU, egressMode: mode}
 	e.telemetry = newTelemetry(tele)
 	e.writer = newTunWriter(tun)
+	e.refusal = newPortUnreachableSender(e.writer)
 	if mode == egressDirect {
 		e.flowLimit = &flowLimiter{}
 		e.tcp = newTCPManager(ctx, policy, privacy, packageGate, e.writer, e.telemetry, e.flowLimit)
-		e.udp = newUDPManager(ctx, policy, privacy, packageGate, e.writer, e.telemetry, e.flowLimit)
+		e.udp = newUDPManager(ctx, policy, privacy, packageGate, e.writer, e.telemetry, e.flowLimit, e.refusal)
 		e.fragments = newFragmentReassembler()
 	} else {
 		wg, err := newWireGuardTransport(wireGuardConfig, wireGuardMTU, e.writer, e.telemetry, wireGuardProtector)
@@ -138,11 +140,13 @@ func (e *engine) run() {
 			}
 			if e.packageGate != nil && !e.packageGate.allow(packet) {
 				e.telemetry.quarantineBlocked(packet)
+				e.refusal.send(packet)
 				continue
 			}
 			if action := e.privacy.encryptedDNSAction(packet); action != privacyAllow {
 				e.telemetry.encryptedDNS(packet, action)
 				if action == privacyBlock {
+					e.refusal.send(packet)
 					continue
 				}
 			}
@@ -155,6 +159,7 @@ func (e *engine) run() {
 			match := e.policy.match(packet.Dst)
 			if match.Action == actionBlock {
 				e.telemetry.blocked(packet, match, packet.TotalLen)
+				e.refusal.send(packet)
 				continue
 			}
 			if !e.wireGuard.send(raw[:packet.TotalLen], packet, match) {
@@ -263,7 +268,11 @@ func (e *engine) handlePrivacyTLSOrQUIC(packet parsedPacket) bool {
 			return false
 		}
 		e.telemetry.privacy(packet, meta.SNI, decision)
-		return decision.Action == privacyBlock
+		if decision.Action == privacyBlock {
+			e.refusal.send(packet)
+			return true
+		}
+		return false
 	default:
 		return false
 	}

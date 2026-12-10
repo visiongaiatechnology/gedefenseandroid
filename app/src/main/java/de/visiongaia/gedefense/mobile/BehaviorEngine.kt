@@ -3,19 +3,29 @@ package de.visiongaia.gedefense.mobile
 import android.content.Context
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 
 class BehaviorEngine(context: Context, private val xdr: XdrEngine) {
     private val lock = Any()
     private val store = BehaviorBaselineStore(context)
     private var lastEvaluationMillis = 0L
+    private var lastPeriodicCheckpointMillis = 0L
+    private val maliciousTelemetryAt = ConcurrentHashMap<String, Long>()
 
     fun initialize() = store.initialize()
     fun snapshot(): BehaviorSnapshot = store.snapshot()
     fun profile(packageName: String): BehaviorProfile? = store.profile(packageName)
     fun setAutoQuarantineCritical(enabled: Boolean): Boolean = store.setAutoQuarantineCritical(enabled)
-    fun resetLearning(): Boolean = synchronized(lock) { lastEvaluationMillis = 0L; store.resetLearning() }
-    fun beginSession() = synchronized(lock) { lastEvaluationMillis = 0L }
+    fun resetLearning(): Boolean = synchronized(lock) {
+        lastEvaluationMillis = 0L
+        lastPeriodicCheckpointMillis = 0L
+        store.resetLearning()
+    }
+    fun beginSession() = synchronized(lock) {
+        lastEvaluationMillis = 0L
+        lastPeriodicCheckpointMillis = 0L
+    }
 
     fun evaluateLive(snapshot: FullFlowAnalyticsSnapshot, now: Long = System.currentTimeMillis(), force: Boolean = false): List<BehaviorAnomaly> = synchronized(lock) {
         if (snapshot.state != "ACTIVE" || snapshot.startedAtMillis <= 0L) return@synchronized emptyList()
@@ -42,6 +52,60 @@ class BehaviorEngine(context: Context, private val xdr: XdrEngine) {
         }
         store.markAnomalies(recorded)
         anomalies
+    }
+
+    /**
+     * Always-On checkpoint: keeps observations moving even when the session does not stop for days.
+     * A four-minute floor prevents a rescheduled/duplicated control event from inflating the
+     * baseline; the service normally calls this every five minutes.
+     */
+    fun commitPeriodicCheckpoint(
+        snapshot: FullFlowAnalyticsSnapshot,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean = synchronized(lock) {
+        if (snapshot.startedAtMillis <= 0L || snapshot.state != "ACTIVE") return@synchronized false
+        if (lastPeriodicCheckpointMillis != 0L && now - lastPeriodicCheckpointMillis < PERIODIC_CHECKPOINT_MIN_INTERVAL_MS) {
+            return@synchronized false
+        }
+        lastPeriodicCheckpointMillis = now
+        commitSession(snapshot, now)
+        true
+    }
+
+    /**
+     * Bridge from a Privacy-Shield MALICIOUS_TELEMETRY block. It creates one bounded behavior
+     * observation and never changes enforcement authority by itself.
+     */
+    fun ingestMaliciousTelemetry(
+        owner: String,
+        domain: String,
+        ruleId: String,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (!isPackage(owner)) return false
+        val last = maliciousTelemetryAt[owner]
+        if (last != null && now - last < MALICIOUS_TELEMETRY_COOLDOWN_MS) return false
+        maliciousTelemetryAt[owner] = now
+        while (maliciousTelemetryAt.size > MAX_MALICIOUS_TELEMETRY_OWNERS) {
+            val oldest = maliciousTelemetryAt.entries.minByOrNull { it.value } ?: break
+            maliciousTelemetryAt.remove(oldest.key, oldest.value)
+        }
+        val profile = store.profile(owner)
+        val anomaly = BehaviorAnomaly(
+            packageName = owner,
+            label = profile?.label ?: owner,
+            type = BehaviorAnomalyType.MALICIOUS_TELEMETRY,
+            severity = XdrSeverity.HIGH,
+            riskPoints = 55,
+            confidence = 70,
+            baselineObservations = profile?.observations ?: 0,
+            title = "Hostile telemetry endpoint blocked",
+            detail = "domain=${domain.take(253)}; rule=${ruleId.take(96)}; source=privacy-shield",
+            fingerprint = "malicious-telemetry:${domain.take(120)}",
+            atMillis = now,
+        )
+        store.markAnomalies(listOf(anomaly))
+        return xdr.recordBehaviorAnomaly(anomaly)
     }
 
     fun commitSession(snapshot: FullFlowAnalyticsSnapshot, now: Long = System.currentTimeMillis()) = synchronized(lock) {
@@ -240,5 +304,8 @@ class BehaviorEngine(context: Context, private val xdr: XdrEngine) {
         private const val MAX_APPS_PER_SESSION = 128
         private const val MAX_ANOMALIES_PER_PASS = 32
         private const val AUTO_QUARANTINE_MIN_CONFIDENCE = 85
+        private const val PERIODIC_CHECKPOINT_MIN_INTERVAL_MS = 4L * 60L * 1000L
+        private const val MALICIOUS_TELEMETRY_COOLDOWN_MS = 15L * 60L * 1000L
+        private const val MAX_MALICIOUS_TELEMETRY_OWNERS = 256
     }
 }

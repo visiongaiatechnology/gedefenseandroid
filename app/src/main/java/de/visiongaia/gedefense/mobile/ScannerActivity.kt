@@ -156,25 +156,52 @@ class ScannerActivity : Activity() {
     private fun buildInstallGuardCard(): View = FrameLayout(this).apply {
         background = GeDefenseUi.softPanelBackground(this@ScannerActivity, 16, GeDefenseUi.cyan)
         addView(LinearLayout(this@ScannerActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(14))
-            addView(VgtUiComponents.iconWell(this@ScannerActivity, VgtIcon.SHIELD, GeDefenseUi.cyan, 34), LinearLayout.LayoutParams(dp(34), dp(34)))
             addView(LinearLayout(this@ScannerActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), 0, 0, 0)
-                addView(GeDefenseUi.textView(this@ScannerActivity, getString(R.string.scanner_install_guard_title), 12.3f, GeDefenseUi.text, bold = true))
-                installGuardState = GeDefenseUi.textView(this@ScannerActivity, "", 10f, GeDefenseUi.cyan, bold = true).apply {
-                    setPadding(0, dp(3), 0, 0)
-                }
-                addView(installGuardState)
-                installGuardDetail = GeDefenseUi.textView(this@ScannerActivity, "", 9.4f, GeDefenseUi.textDim).apply {
-                    setPadding(0, dp(3), 0, 0)
-                    maxLines = 3
-                }
-                addView(installGuardDetail)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(VgtUiComponents.iconWell(this@ScannerActivity, VgtIcon.SHIELD, GeDefenseUi.cyan, 34), LinearLayout.LayoutParams(dp(34), dp(34)))
+                addView(LinearLayout(this@ScannerActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), 0, 0, 0)
+                    addView(GeDefenseUi.textView(this@ScannerActivity, getString(R.string.scanner_install_guard_title), 12.3f, GeDefenseUi.text, bold = true))
+                    installGuardState = GeDefenseUi.textView(this@ScannerActivity, "", 10f, GeDefenseUi.cyan, bold = true).apply {
+                        setPadding(0, dp(3), 0, 0)
+                    }
+                    addView(installGuardState)
+                    installGuardDetail = GeDefenseUi.textView(this@ScannerActivity, "", 9.4f, GeDefenseUi.textDim).apply {
+                        setPadding(0, dp(3), 0, 0)
+                        maxLines = 3
+                    }
+                    addView(installGuardDetail)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(GeDefenseUi.textView(this@ScannerActivity, getString(R.string.scanner_check_apk_body), 9.7f, GeDefenseUi.textDim).apply {
+                setPadding(0, dp(10), 0, 0)
+                setLineSpacing(dp(2).toFloat(), 1.05f)
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(GeDefenseUi.actionButton(this@ScannerActivity, getString(R.string.scanner_check_apk)) {
+                openPreInstallInspector()
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }, FrameLayout.LayoutParams(-1, -2))
+    }
+
+    /**
+     * Opens the existing read-only pre-install inspector without a pre-selected file.
+     *
+     * The inspector renders its idle state with the SAF picker, so this entry point performs no file
+     * read, no install and no network action itself. The target activity is declared in this APK's
+     * manifest; a missing declaration can only mean a broken install and is toast-reported instead
+     * of crashing the scanner.
+     */
+    private fun openPreInstallInspector() {
+        try {
+            startActivity(Intent(this, PreInstallInspectorActivity::class.java))
+        } catch (_: android.content.ActivityNotFoundException) {
+            RuntimeFailureLog.nonCritical("scanner-activity", IllegalStateException("preinstall_activity_missing"))
+            Toast.makeText(this, getString(R.string.scanner_check_apk_failed), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun buildStorageAccessCard(): View = FrameLayout(this).apply {

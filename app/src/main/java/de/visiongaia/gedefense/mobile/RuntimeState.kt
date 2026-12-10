@@ -82,6 +82,33 @@ class RuntimeState(context: Context) {
         it.copy(evidenceOk = health.ok, evidenceReason = health.reason?.take(240))
     }
 
+    /**
+     * Durable write-health latch. Read-only verification alone must never clear a fail-closed
+     * evidence stop; only a successful append (or explicit recovery) may restore this flag.
+     */
+    fun evidenceWriteHealthy(): Boolean = live.get().evidenceWriteHealthy
+    fun setEvidenceWriteHealthy(value: Boolean) = mutate(KEY_EVIDENCE_WRITE_HEALTHY) {
+        it.copy(evidenceWriteHealthy = value)
+    }
+
+    /** Atomically clears only an idle DEGRADED_EVIDENCE status; never clobbers STARTING/RECOVERING. */
+    fun clearEvidenceDegradeIfIdle(): Boolean {
+        if (isVpnActive()) return false
+        while (true) {
+            val current = live.get()
+            if (current.vpnStatus != "DEGRADED_EVIDENCE") return false
+            if (isVpnActive()) return false
+            val next = current.copy(vpnStatus = "OFF", vpnReason = null)
+            if (live.compareAndSet(current, next)) {
+                dirty.add(KEY_VPN_STATUS)
+                dirty.add(KEY_VPN_REASON)
+                stateRevision.incrementAndGet()
+                requestFlush()
+                return true
+            }
+        }
+    }
+
     fun recordEvidencePersistenceFailure(code: String) = recordPersistenceFailure("evidence", code)
     fun recordXdrPersistenceFailure(code: String) = recordPersistenceFailure("xdr", code)
 
@@ -382,6 +409,7 @@ class RuntimeState(context: Context) {
             feedSync = preferences.getLong(KEY_FEED_SYNC, 0L).coerceAtLeast(0L),
             evidenceOk = preferences.getBoolean(KEY_EVIDENCE_OK, false),
             evidenceReason = preferences.getString(KEY_EVIDENCE_REASON, "evidence_initializing")?.take(240),
+            evidenceWriteHealthy = preferences.getBoolean(KEY_EVIDENCE_WRITE_HEALTHY, true),
             evidencePersistenceFailures = preferences.getLong(KEY_EVIDENCE_PERSIST_COUNT, 0L).coerceAtLeast(0L),
             xdrPersistenceFailures = preferences.getLong(KEY_XDR_PERSIST_COUNT, 0L).coerceAtLeast(0L),
             evidencePersistenceFailureCode = preferences.getString(KEY_EVIDENCE_PERSIST_CODE, null)?.take(64),
@@ -413,6 +441,11 @@ class RuntimeState(context: Context) {
                 feedSync = choose(KEY_FEED_SYNC, current.feedSync, persisted.feedSync),
                 evidenceOk = choose(KEY_EVIDENCE_OK, current.evidenceOk, persisted.evidenceOk),
                 evidenceReason = choose(KEY_EVIDENCE_REASON, current.evidenceReason, persisted.evidenceReason),
+                evidenceWriteHealthy = choose(
+                    KEY_EVIDENCE_WRITE_HEALTHY,
+                    current.evidenceWriteHealthy,
+                    persisted.evidenceWriteHealthy,
+                ),
                 evidencePersistenceFailures = choose(KEY_EVIDENCE_PERSIST_COUNT, current.evidencePersistenceFailures, persisted.evidencePersistenceFailures),
                 xdrPersistenceFailures = choose(KEY_XDR_PERSIST_COUNT, current.xdrPersistenceFailures, persisted.xdrPersistenceFailures),
                 evidencePersistenceFailureCode = choose(KEY_EVIDENCE_PERSIST_CODE, current.evidencePersistenceFailureCode, persisted.evidencePersistenceFailureCode),
@@ -488,6 +521,7 @@ class RuntimeState(context: Context) {
                 .putLong(KEY_FEED_SYNC, state.feedSync)
                 .putBoolean(KEY_EVIDENCE_OK, state.evidenceOk)
                 .applyOptionalString(KEY_EVIDENCE_REASON, state.evidenceReason)
+                .putBoolean(KEY_EVIDENCE_WRITE_HEALTHY, state.evidenceWriteHealthy)
                 .putLong(KEY_EVIDENCE_PERSIST_COUNT, state.evidencePersistenceFailures)
                 .putLong(KEY_XDR_PERSIST_COUNT, state.xdrPersistenceFailures)
                 .applyOptionalString(KEY_EVIDENCE_PERSIST_CODE, state.evidencePersistenceFailureCode)
@@ -550,6 +584,7 @@ class RuntimeState(context: Context) {
         val feedSync: Long = 0L,
         val evidenceOk: Boolean = false,
         val evidenceReason: String? = "evidence_initializing",
+        val evidenceWriteHealthy: Boolean = true,
         val evidencePersistenceFailures: Long = 0L,
         val xdrPersistenceFailures: Long = 0L,
         val evidencePersistenceFailureCode: String? = null,
@@ -583,6 +618,7 @@ class RuntimeState(context: Context) {
         private const val KEY_FEED_SYNC = "feed_sync"
         private const val KEY_EVIDENCE_OK = "evidence_ok"
         private const val KEY_EVIDENCE_REASON = "evidence_reason"
+        private const val KEY_EVIDENCE_WRITE_HEALTHY = "evidence_write_healthy"
         private const val KEY_EVIDENCE_PERSIST_COUNT = "persist_evidence_failures"
         private const val KEY_XDR_PERSIST_COUNT = "persist_xdr_failures"
         private const val KEY_EVIDENCE_PERSIST_CODE = "persist_evidence_failure_code"

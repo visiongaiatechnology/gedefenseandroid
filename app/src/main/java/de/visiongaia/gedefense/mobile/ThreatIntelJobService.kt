@@ -36,9 +36,16 @@ class ThreatIntelJobService : JobService() {
                 if (Thread.currentThread().isInterrupted || generation.get() != token) throw InterruptedException("job cancelled")
                 val report = runtime.feeds.syncDue()
                 if (Thread.currentThread().isInterrupted || generation.get() != token) throw InterruptedException("job cancelled")
-                runtime.state.setFeedSync(report.atMillis)
-                runtime.refreshFeedHealth()
-                appendSyncEvidence(runtime, report)
+                // S09: publish the inspected index only if the TUF-style guard accepts it. On a
+                // rejection the previous policy stays authoritative and the job reschedules instead
+                // of advancing the sync timestamp or refreshing the native policy.
+                val audit = runtime.refreshFeedHealth()
+                if (audit.accepted) {
+                    runtime.state.setFeedSync(report.atMillis)
+                } else {
+                    needsReschedule = true
+                }
+                appendSyncEvidence(runtime, report, audit)
 
                 // Geo-country is a local analytics dataset, not an online lookup service. It shares
                 // the periodic network job so Full Flow keeps country attribution fresh without a
@@ -168,14 +175,14 @@ class ThreatIntelJobService : JobService() {
         } catch (error: Throwable) { runtime.recordEvidenceFailure("asn_sync_evidence", error) }
     }
 
-    private fun appendSyncEvidence(runtime: AppRuntime, report: SyncReport) {
+    private fun appendSyncEvidence(runtime: AppRuntime, report: SyncReport, audit: FeedPolicyAudit) {
         try {
             runtime.evidence.append(
                 EvidenceEvent(
                     "threatintel.sync",
-                    if (report.statuses.all { it.ok }) "info" else "warning",
+                    if (report.statuses.all { it.ok } && audit.accepted) "info" else "warning",
                     "local",
-                    "healthy=${report.statuses.count { it.ok }}/${report.statuses.size} indexed=${report.totalRecords} routes=${report.routePrefixes} candidates=${report.routeCandidates} overflow=${report.routeOverflow} routePolicy=${runtime.threatIndex.get().routePolicySha256} fullPolicy=${runtime.threatIndex.get().fullPolicySha256}",
+                    "healthy=${report.statuses.count { it.ok }}/${report.statuses.size} indexed=${report.totalRecords} routes=${report.routePrefixes} candidates=${report.routeCandidates} overflow=${report.routeOverflow} tuf=${audit.decision.name} tuf_accepted=${audit.accepted} retained_previous=${audit.retainedPreviousPolicy} routePolicy=${runtime.threatIndex.get().routePolicySha256} fullPolicy=${runtime.threatIndex.get().fullPolicySha256}",
                 ),
             )
         } catch (error: Throwable) { runtime.recordEvidenceFailure("threatintel_sync_evidence", error) }

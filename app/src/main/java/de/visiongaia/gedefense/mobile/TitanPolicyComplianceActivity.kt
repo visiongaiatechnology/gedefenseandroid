@@ -10,6 +10,7 @@ import java.util.concurrent.RejectedExecutionException
 class TitanPolicyComplianceActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VgtWindowInsets.secureWindow(window)
         if (intent?.action != DevicePolicyManager.ACTION_ADMIN_POLICY_COMPLIANCE) {
             complete(RESULT_CANCELED)
             return

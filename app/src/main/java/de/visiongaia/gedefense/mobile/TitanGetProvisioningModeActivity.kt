@@ -9,6 +9,7 @@ import android.os.Bundle
 class TitanGetProvisioningModeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VgtWindowInsets.secureWindow(window)
         if (intent?.action != DevicePolicyManager.ACTION_GET_PROVISIONING_MODE) {
             setResult(RESULT_CANCELED)
             finish()

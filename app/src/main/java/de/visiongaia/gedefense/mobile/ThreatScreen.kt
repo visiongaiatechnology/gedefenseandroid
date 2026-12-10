@@ -317,7 +317,14 @@ class ThreatScreen(private val activity: Activity, private val actions: UiAction
             liveTrafficStatus.text = activity.getString(R.string.full_flow_enable_for_live)
             liveTrafficStatus.setTextColor(GeDefenseUi.textMuted)
         } else {
-            liveTrafficStatus.text = activity.getString(R.string.full_flow_summary, f.activeFlows, GeDefenseUi.formatBytes(f.txBytes), GeDefenseUi.formatBytes(f.rxBytes), f.blockedFlows)
+            liveTrafficStatus.text = activity.getString(
+                R.string.full_flow_summary,
+                f.activeFlows,
+                f.openedFlows,
+                GeDefenseUi.formatBytes(f.txBytes),
+                GeDefenseUi.formatBytes(f.rxBytes),
+                f.blockedFlows,
+            )
             liveTrafficStatus.setTextColor(if (snapshot.vpnStatus == "FULL_GUARDED") GeDefenseUi.green else GeDefenseUi.orange)
             f.apps.take(6).forEachIndexed { index, app ->
                 if (index > 0) gap(liveTrafficResults, 12)

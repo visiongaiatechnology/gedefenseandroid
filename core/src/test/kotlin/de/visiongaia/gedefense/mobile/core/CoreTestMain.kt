@@ -552,11 +552,14 @@ private fun testAsnLiteIndex() {
         }
         assertTrue(organizationBoundRejected, "ASN organization cardinality bounded during compile")
 
+        // AsnLiteIndex intentionally keeps its read-only mappings for the process lifetime. Windows
+        // refuses writes to a mapped file, so tamper a copy rather than the mapped production file.
+        val tamperedFile = File(dir, "tampered-v4.bin")
         val tampered = v4Bin.readBytes().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
-        v4Bin.writeBytes(tampered.copyOf(tampered.size - 1))
+        tamperedFile.writeBytes(tampered.copyOf(tampered.size - 1))
         var sizeRejected = false
         try {
-            AsnLiteIndex.open(v4Bin, v6Bin, orgBin, built.v4Records, built.v6Records, built.organizations)
+            AsnLiteIndex.open(tamperedFile, v6Bin, orgBin, built.v4Records, built.v6Records, built.organizations)
         } catch (_: IllegalArgumentException) {
             sizeRejected = true
         }
@@ -564,6 +567,87 @@ private fun testAsnLiteIndex() {
     } finally {
         dir.deleteRecursively()
     }
+}
+
+private fun testGiefEnvelope() {
+    val full = GiefEnvelope.build(
+        sources = listOf(GiefSource("fullflow", GiefCoverage.FULL), GiefSource("evidence", GiefCoverage.FULL)),
+        now = 1_000L,
+    )
+    assertEq(full.coverage, GiefCoverage.FULL, "all healthy sources are FULL")
+    assertTrue(full.isHonest(), "FULL envelope is honest")
+    val partial = GiefEnvelope.build(
+        sources = listOf(GiefSource("fullflow", GiefCoverage.FULL), GiefSource("titan", GiefCoverage.PARTIAL)),
+        blindspots = listOf("no device-owner security log"),
+        now = 1_000L,
+    )
+    assertEq(partial.coverage, GiefCoverage.PARTIAL, "partial source downgrades envelope")
+    assertTrue(partial.isHonest(), "partial envelope remains honest")
+    assertEq(GiefEnvelope.build(emptyList()).coverage, GiefCoverage.UNAVAILABLE, "empty envelope is unavailable")
+    assertTrue(GiefCoverage.FULL != GiefEnvelope.build(
+        sources = listOf(GiefSource("fullflow", GiefCoverage.FULL)),
+        blindspots = listOf("no DNS observation"),
+    ).coverage, "blindspot prevents FULL claim")
+}
+
+private fun testSbcFusionEngine() {
+    var clock = 1_000_000L
+    val engine = SbcFusionEngine(halfLifeMinutes = 30, maxEntities = 2, now = { clock })
+    val one = engine.ingest(SbcSignal(SbcFamily.PROV, "com.example.app", 90, clock, "install drift"))
+    assertTrue(!one.corroborated, "one family is not corroboration")
+    val two = engine.ingest(SbcSignal(SbcFamily.C2, "com.example.app", 80, clock, "beacon egress"))
+    assertTrue(two.corroborated, "two families corroborate")
+    assertEq(two.familyCount, 2, "two active families")
+    clock += 30L * 60_000L
+    val decayed = engine.snapshot("com.example.app")
+    assertTrue(decayed.score < two.score, "score decays after one half-life")
+    engine.ingest(SbcSignal(SbcFamily.EXEC, "com.example.one", 40, clock, "dex"))
+    engine.ingest(SbcSignal(SbcFamily.EXEC, "com.example.two", 40, clock, "dex"))
+    engine.ingest(SbcSignal(SbcFamily.EXEC, "com.example.three", 40, clock, "dex"))
+    assertTrue(engine.activeEntities() <= 2, "entity cap enforced")
+}
+
+private fun testWitnessCheckpoint() {
+    val key = SecretKeySpec(ByteArray(32) { (it + 7).toByte() }, "HmacSHA256")
+    val rows = listOf(
+        WitnessCheckpointFactory.LedgerRow(1_000L, "vpn.state", "full-guarded"),
+        WitnessCheckpointFactory.LedgerRow(2_000L, "privacy.block", "example.test"),
+    )
+    val checkpoint = WitnessCheckpointFactory.create("device-1", 1L, 3_000L, rows, key)
+    assertEq(checkpoint.schema, WitnessCheckpointFactory.SCHEMA, "witness schema")
+    assertTrue(WitnessCheckpointFactory.verify(checkpoint, "device-1", rows, key), "witness verifies")
+    assertTrue(!WitnessCheckpointFactory.verify(checkpoint, "device-2", rows, key), "witness device binding")
+    assertTrue(!WitnessCheckpointFactory.verify(checkpoint.copy(sequence = 2L), "device-1", rows, key), "witness sequence binding")
+    assertTrue(!WitnessCheckpointFactory.verify(checkpoint, "device-1", rows.dropLast(1), key), "witness tail binding")
+}
+
+private fun testTufFeedGuard() {
+    val previous = TufFeedSnapshot(epoch = 4L, rules = (1..100).map { "r$it" }.toSet())
+    assertEq(TufFeedGuard.evaluate(previous, previous.copy(epoch = 4L)), TufDecision.REJECT_EPOCH, "epoch must increase")
+    assertEq(TufFeedGuard.evaluate(previous, TufFeedSnapshot(5L, emptySet())), TufDecision.REJECT_EMPTY, "empty feed rejected")
+    val deletion = (1..100).filter { it > 21 }.map { "r$it" }.toSet()
+    assertEq(TufFeedGuard.evaluate(previous, TufFeedSnapshot(5L, deletion)), TufDecision.REJECT_DELETION, "20% deletion cap")
+    val accepted = (1..90).map { "r$it" }.toSet() + "new-rule"
+    assertEq(TufFeedGuard.evaluate(previous, TufFeedSnapshot(5L, accepted)), TufDecision.ACCEPT, "bounded update accepted")
+}
+
+private fun testPriorityRing() {
+    val ring = PriorityRing<String>(
+        capacity = 3,
+        quotas = mapOf(
+            EvidencePriority.CRITICAL to 1,
+            EvidencePriority.HIGH to 1,
+            EvidencePriority.NORMAL to 1,
+            EvidencePriority.LOW to 1,
+        ),
+    )
+    assertTrue(ring.offer(EvidencePriority.LOW, "low"), "low accepted")
+    assertTrue(ring.offer(EvidencePriority.NORMAL, "normal"), "normal accepted")
+    assertTrue(ring.offer(EvidencePriority.HIGH, "high"), "high accepted")
+    assertTrue(ring.offer(EvidencePriority.CRITICAL, "critical"), "critical evicts low")
+    assertEq(ring.size(EvidencePriority.LOW), 0, "low evicted first")
+    assertTrue(!ring.offer(EvidencePriority.CRITICAL, "critical-2"), "critical quota enforced")
+    assertEq(ring.drain(), listOf("normal", "high", "critical"), "bounded drain order")
 }
 
 fun main(){
@@ -579,11 +663,17 @@ fun main(){
     testAeadVaultEnvelope()
     testFullPolicyFingerprintDeterminism()
     testFeedCatalog(); testPrefix(); testParsers(); testRouteCompaction(); testIndex(); testPolicyEngine(); testPackets(); testFlows(); testThreatCache(); testIntegrityBaseline(); testLedger();
+    LedgerRolloverTests.runAll()
     testBoundedOpaqueCryptoIsolation()
     testPrivacyIntelligenceRegistry()
     testRecoveryAttemptBudget()
     testTelemetryLearningPolicy()
     testAsnLiteIndex()
+    testGiefEnvelope()
+    testSbcFusionEngine()
+    testWitnessCheckpoint()
+    testTufFeedGuard()
+    testPriorityRing()
     println("CORE_TESTS_PASS")
 }
 
@@ -943,5 +1033,12 @@ private fun testLedger(){
 
         val migratedBytes=migrationFile.readBytes(); migratedBytes[migratedBytes.size/2]=(migratedBytes[migratedBytes.size/2].toInt() xor 1).toByte(); migrationFile.writeBytes(migratedBytes)
         assertTrue(!rotatedLedger.verify().ok,"encrypted evidence tamper detected")
-    }finally{dir.deleteRecursively()}
+    }finally{cleanupEvidenceDir(dir)}
+}
+
+private fun cleanupEvidenceDir(dir: File) {
+    dir.parentFile?.listFiles()
+        ?.filter { it.isFile && it.name.startsWith("${dir.name}.") && it.name.endsWith(".head") }
+        ?.forEach { it.delete() }
+    dir.deleteRecursively()
 }

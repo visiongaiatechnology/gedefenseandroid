@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
+
+# Android SELinux neverallow rules reject hard links from untrusted_app file domains. Hard-link
+# based persistence would fail closed at runtime with evidence_io_failure, so reject the primitive
+# across all shipping app/core source, including native files.
+HARDLINK = re.compile(r"Files\.createLink|Os\.link|linkat\s*\(|(?<![A-Za-z0-9_])link\s*\(")
+for source_root in (root / "app/src", root / "core/src"):
+    for path in source_root.rglob("*"):
+        if not path.is_file() or path.suffix not in {".kt", ".java", ".c", ".cc", ".cpp"}:
+            continue
+        if HARDLINK.search(path.read_text(encoding="utf-8", errors="replace")):
+            raise SystemExit(f"DURABLE_PERSISTENCE_AUDIT_FAIL: forbidden hard-link primitive in {path.relative_to(root)}")
 
 def require(path: str, *tokens: str) -> str:
     text = (root / path).read_text()

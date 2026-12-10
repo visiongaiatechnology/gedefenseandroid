@@ -13,9 +13,11 @@ model = (core / 'PrivacyIntelligence.kt').read_text()
 repo = (java / 'PrivacyIntelligenceRepository.kt').read_text()
 state = (java / 'RuntimeState.kt').read_text()
 native = (java / 'NativeGaiaNet.kt').read_text()
-vpn = (java / 'GeDefenseVpnService.kt').read_text()
-analytics = (java / 'FullFlowAnalytics.kt').read_text()
-xdr = (java / 'XdrEngine.kt').read_text()
+vpn = (java / 'GeDefenseVpnService.kt').read_text() + "\n" + "\n".join(
+    p.read_text(encoding='utf-8') for p in sorted(java.glob('VpnService*.kt'))
+)
+analytics = "\n".join(p.read_text(encoding='utf-8') for p in sorted(java.glob('FullFlow*.kt')))
+xdr = "\n".join(p.read_text(encoding='utf-8') for p in sorted(java.glob('Xdr*.kt')))
 privacy_ui = (java / 'PrivacyActivity.kt').read_text()
 security_audit = (ROOT / 'tools/security-audit.sh').read_text()
 release_audit = (ROOT / 'tools/release-readiness.sh').read_text()
@@ -73,14 +75,19 @@ checks = {
         'privacy_telemetry_full_flow_only',
         'privacy_telemetry_encrypted_dns_note',
     )),
-    'full_flow_scope_disclosed': 'Full Flow' in (ROOT / 'README.md').read_text() and 'Selective mode does not claim system-wide telemetry filtering' in (ROOT / 'README.md').read_text(),
+    'full_flow_scope_disclosed': 'Full Flow' in (ROOT / 'README.md').read_text(encoding='utf-8') and 'Selective mode does not claim system-wide telemetry filtering' in (ROOT / 'README.md').read_text(encoding='utf-8'),
     'security_gate_integration': 'python3 tools/privacy-shield-audit.py' in security_audit,
     'release_gate_integration': 'python3 tools/privacy-shield-audit.py' in release_audit,
+    'feed_compiler_license_gate': all(
+        token in (ROOT / 'tools/privacy_feed_compiler.py').read_text(encoding='utf-8')
+        for token in ('CORE_LICENSES', 'FEED_LICENSES', 'POLYFORM', 'BUSL')
+    ),
+    'ja4_attribution': 'FoxIO' in (ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8'),
 }
 
 if asset.is_file():
     rows = []
-    for line_no, line in enumerate(asset.read_text().splitlines(), 1):
+    for line_no, line in enumerate(asset.read_text(encoding='utf-8').splitlines(), 1):
         if not line.strip() or line.startswith('#'):
             continue
         fields = line.split('\t')
@@ -92,7 +99,7 @@ if asset.is_file():
     ids = [row[0] for row in rows]
     if len(ids) != len(set(ids)):
         raise SystemExit('PRIVACY_SHIELD_AUDIT_FAIL duplicate_asset_id')
-    forbidden_licenses = ('CC-BY-NC', 'CC BY-NC', 'PROPRIETARY', 'ODBL', 'AGPL', 'MCRAE')
+    forbidden_licenses = ('CC-BY-NC', 'CC BY-NC', 'BSL', 'BUSL', 'POLYFORM', 'PROPRIETARY', 'ODBL', 'AGPL', 'MCRAE')
     for row in rows:
         license_id = row[9].upper()
         if any(token in license_id for token in forbidden_licenses):
